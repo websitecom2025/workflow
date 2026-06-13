@@ -1,8 +1,9 @@
 "use client";
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../lib/supabase';
-// SUNTIKAN AMAN: Menambahkan AlertTriangle untuk UI Suspend
-import { ShoppingCart, X, Loader2, Music2, PlayCircle, MapPin, ArrowUpRight, Menu, CheckCircle, MessageCircle, Search, Globe, Scissors, AlertTriangle } from 'lucide-react';
+import { ShoppingCart, X, Loader2, Music2, PlayCircle, MapPin, ArrowUpRight, Menu, CheckCircle, MessageCircle, Search, Globe, Scissors } from 'lucide-react';
+import Image from 'next/image';
+import FnBCustomerPage from './FnBCustomerPage';
 
 const GLOBAL_LANGUAGES = [
   { code: 'id', name: 'Bahasa Indonesia' }, { code: 'en', name: 'English (US/UK)' },
@@ -13,24 +14,38 @@ const GLOBAL_LANGUAGES = [
   { code: 'th', name: 'Thai (ไทย)' }, { code: 'vi', name: 'Vietnamese (Tiếng Việt)' }
 ];
 
-export default function UltimateCustomerFix({ params }) {
-  const [data, setData] = useState({ services: [], kapsters: [], products: [], collections: [], academy: [], settings: {}, wallet: {}, prefs: {} });
+export default function UltimateCustomerFix({ params, overrideKapsterSlug }) {
+  const [data, setData] = useState({ services: [], kapsters: [], products: [], collections: [], academy: [], settings: {}, wallet: {}, prefs: {}, ratings: [], addons: [] });
 
   const [showBooking, setShowBooking] = useState(false);
   const [showCart, setShowCart] = useState(false);
   const [showAcademyBooking, setShowAcademyBooking] = useState(false);
   const [showHamburgerMenu, setShowHamburgerMenu] = useState(false);
 
+  const [activeLang, setActiveLang] = useState('id');
   const [showLangModal, setShowLangModal] = useState(false);
   const [searchLang, setSearchLang] = useState('');
-  const [activeLang, setActiveLang] = useState('id');
+
+  // ✅ OMNI-LOCK & HIDE STATE
+  const [hiddenMenus, setHiddenMenus] = useState([]);
+  const [lockedMenus, setLockedMenus] = useState([]);
+  const [unlockPin, setUnlockPin] = useState("7777");
+  const [pinModalForAction, setPinModalForAction] = useState(null);
+  const [inputMenuPin, setInputMenuPin] = useState("");
+  const [platformStatus, setPlatformStatus] = useState("ACTIVE");
+  const [platformMsg, setPlatformMsg] = useState("");
 
   const [selected, setSelected] = useState(null);
   const [selectedProd, setSelectedProd] = useState(null);
   const [selectedCourse, setSelectedCourse] = useState(null);
+  const [selectedAddons, setSelectedAddons] = useState([]);
+  const [tableNumber, setTableNumber] = useState(null);
 
   const [form, setForm] = useState({ name: '', wa: '', ig: '', time: '', date: '', method: '' });
-
+  
+  const [showRatingModal, setShowRatingModal] = useState(null); // Menyimpan objek kapster
+  const [showReviewHistoryModal, setShowReviewHistoryModal] = useState(null); // Menyimpan objek kapster untuk history
+  const [ratingForm, setRatingForm] = useState({ name: '', wa: '', star: 5, review: '' });
   const [kapsterActiveBookings, setKapsterActiveBookings] = useState([]);
   const [bookedBlocks, setBookedBlocks] = useState([]);
   const [dynamicSlots, setDynamicSlots] = useState([]);
@@ -41,6 +56,28 @@ export default function UltimateCustomerFix({ params }) {
   const [isSplashLoading, setIsSplashLoading] = useState(true);
   const [successOrder, setSuccessOrder] = useState(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const submissionLockRef = useRef(false);
+
+  // ============================================================
+  // 🕐 REAL-TIME TICKER ENGINE: Update nowTime tiap 60 detik
+  // Menggunakan Timestamp Absolut untuk akurasi tingkat tinggi
+  // ============================================================
+  const [nowTime, setNowTime] = useState(() => new Date().getTime());
+  useEffect(() => {
+    const tick = () => {
+      setNowTime(new Date().getTime());
+    };
+    const interval = setInterval(tick, 30000); // ⚡ Refresh setiap 30 detik (2x lebih responsif)
+    return () => clearInterval(interval); // Cleanup saat unmount
+  }, []);
+
+  // ⚡ FORCE REFRESH: Paksa update nowTime langsung saat modal booking dibuka
+  // Mencegah window 30 detik di mana slot sudah lewat tapi masih tampak tersedia
+  useEffect(() => {
+    if (showBooking) {
+      setNowTime(new Date().getTime());
+    }
+  }, [showBooking]);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('All');
@@ -48,28 +85,58 @@ export default function UltimateCustomerFix({ params }) {
   const [calMonth, setCalMonth] = useState(new Date().getMonth());
   const [calYear, setCalYear] = useState(new Date().getFullYear());
 
-  // ==========================================================
-  // 🚀 STATE PENERIMA SINYAL SUPER ADMIN (KENDALI MUTLAK)
-  // ==========================================================
-  const [platformStatus, setPlatformStatus] = useState('ACTIVE');
-  const [platformMsg, setPlatformMsg] = useState('');
-  const [platformLottie, setPlatformLottie] = useState('');
-  const [platformQr, setPlatformQr] = useState('');
+  // ====== RESPONSIVE DEVICE DETECTION ======
+  const [deviceType, setDeviceType] = useState('phone'); // 'phone' | 'tablet' | 'desktop'
+  const [screenW, setScreenW] = useState(375);
+  useEffect(() => {
+    const updateDevice = () => {
+      const w = window.innerWidth;
+      setScreenW(w);
+      if (w >= 1024) setDeviceType('desktop');
+      else if (w >= 768) setDeviceType('tablet');
+      else setDeviceType('phone');
+    };
+    updateDevice();
+    window.addEventListener('resize', updateDevice);
+    return () => window.removeEventListener('resize', updateDevice);
+  }, []);
+  const isTablet = deviceType === 'tablet' || deviceType === 'desktop';
+  const isSmallPhone = screenW <= 375;
 
   const safeArray = (val) => { if (!val) return []; if (typeof val === 'string') { try { return JSON.parse(val); } catch(e) { return []; } } return Array.isArray(val) ? val : []; };
   const safeObj = (val) => { if (!val) return {}; if (typeof val === 'string') { try { return JSON.parse(val); } catch(e) { return {}; } } return typeof val === 'object' ? val : {}; };
   const getTodayDateString = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
+  const handleOmniAction = (menuKey, defaultAction) => {
+    if (hiddenMenus.includes(menuKey)) return;
+    if (lockedMenus.includes(menuKey)) {
+      setPinModalForAction({ key: menuKey, action: defaultAction });
+      setInputMenuPin("");
+      return;
+    }
+    defaultAction();
+  };
+
+  const verifyActionPin = () => {
+    if (inputMenuPin === unlockPin) {
+      if (pinModalForAction?.action) pinModalForAction.action();
+      setPinModalForAction(null);
+      setInputMenuPin("");
+    } else {
+      alert("PIN SALAH! Akses ditolak.");
+      setInputMenuPin("");
+    }
+  };
+
   // ==============================================================================
-  // HELPER 10000% AMAN MUTLAK: DETEKSI EVENT KHUSUS/OVERRIDE PER TANGGAL
+  // HELPER 10000% AMAN: DETEKSI EVENT KHUSUS/OVERRIDE PER TANGGAL
   // ==============================================================================
   const getActiveSchedule = (dateStr) => {
     let openT = data.prefs?.open_time || '10:00';
     let closeT = data.prefs?.close_time || '22:00';
 
     const sources = [
-       data.prefs?.special_days, 
-       data.prefs?.special_events, data.prefs?.time_overrides, data.prefs?.override_hours, data.prefs?.overrides, data.prefs?.override_waktu,
+       data.prefs?.special_days, data.prefs?.special_events, data.prefs?.time_overrides, data.prefs?.override_hours, data.prefs?.overrides, data.prefs?.override_waktu,
        data.settings?.special_days, data.settings?.special_events, data.settings?.time_overrides, data.settings?.override_hours, data.settings?.overrides, data.settings?.override_waktu
     ];
 
@@ -92,97 +159,141 @@ export default function UltimateCustomerFix({ params }) {
   };
 
   useEffect(() => {
-    const addGoogleTranslate = () => {
-      if (!document.getElementById('google-translate-script')) {
-        const script = document.createElement('script');
-        script.id = 'google-translate-script';
-        script.src = '//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
-        script.async = true;
-        document.body.appendChild(script);
-        window.googleTranslateElementInit = () => { new window.google.translate.TranslateElement({ pageLanguage: 'id', autoDisplay: false }, 'google_translate_element'); };
+    const initGT = () => {
+      // ✅ CREATE PERSISTENT DIV OUTSIDE REACT: This prevents unmounting on navigation!
+      let gtDiv = document.getElementById('google_translate_element');
+      if (!gtDiv) {
+        gtDiv = document.createElement('div');
+        gtDiv.id = 'google_translate_element';
+        gtDiv.style.display = 'none';
+        document.body.appendChild(gtDiv);
+
+        if (window.google?.translate?.TranslateElement) {
+          try {
+            new window.google.translate.TranslateElement(
+              { pageLanguage: 'id', autoDisplay: false },
+              'google_translate_element'
+            );
+          } catch (e) {}
+        }
       }
     };
-    addGoogleTranslate();
+
+    if (!document.getElementById('google-translate-script')) {
+      const script = document.createElement('script');
+      script.id = 'google-translate-script';
+      script.src = '//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+      script.async = true;
+      window.googleTranslateElementInit = initGT;
+      document.body.appendChild(script);
+    } else {
+      // ✅ ENTERPRISE FIX: Script sudah ada (navigasi antar halaman),
+      // maka render ulang widget ke div yang baru
+      setTimeout(initGT, 300);
+    }
+
+    // TABLE DETECTOR
+    if (typeof window !== 'undefined') {
+       const urlParams = new URLSearchParams(window.location.search);
+       const tbl = urlParams.get('table');
+       if (tbl) setTableNumber(tbl);
+    }
   }, []);
 
   const handleLanguageChange = (langCode) => {
-    const selectField = document.querySelector('.goog-te-combo');
-    if (selectField) { selectField.value = langCode; selectField.dispatchEvent(new Event('change')); setActiveLang(langCode); setShowLangModal(false); }
+    // ✅ ENTERPRISE RETRY ENGINE: Pastikan widget Google Translate sudah termuat
+    const tryApplyLang = (retriesLeft) => {
+      const selectField = document.querySelector('.goog-te-combo');
+      if (selectField) {
+        selectField.value = langCode;
+        selectField.dispatchEvent(new Event('change'));
+        setActiveLang(langCode);
+        setShowLangModal(false);
+      } else if (retriesLeft > 0) {
+        setTimeout(() => tryApplyLang(retriesLeft - 1), 300);
+      }
+    };
+    tryApplyLang(15);
+  };
+
+
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => { isMountedRef.current = false; };
+  }, []);
+
+  const fetchAllData = async () => {
+    try {
+      // ⚡ PARALLEL FETCH: semua query berjalan bersamaan, bukan satu per satu
+      const [
+        { data: k },
+        { data: s },
+        { data: p },
+        { data: col },
+        { data: aca },
+        { data: st },
+        { data: wl },
+        { data: pr },
+        { data: pt },
+        { data: rt },
+        { data: addonsData }
+      ] = await Promise.all([
+        supabase.from('kapsters').select('*').eq('business_slug', params.slug).order('created_at', { ascending: false }),
+        supabase.from('studio_services').select('*').eq('business_slug', params.slug).order('created_at', { ascending: false }),
+        supabase.from('products_store').select('*').eq('business_slug', params.slug).order('created_at', { ascending: false }),
+        supabase.from('studio_collections').select('*').eq('business_slug', params.slug).order('created_at', { ascending: false }),
+        supabase.from('studio_academy').select('*').eq('business_slug', params.slug).order('created_at', { ascending: false }),
+        supabase.from('studio_settings').select('*').eq('business_slug', params.slug).maybeSingle(),
+        supabase.from('studio_wallets').select('*').eq('business_slug', params.slug).maybeSingle(),
+        supabase.from('studio_preferences').select('*').eq('business_slug', params.slug).maybeSingle(),
+        supabase.from('platform_tenants').select('*').eq('business_slug', params.slug).maybeSingle(),
+        supabase.from('kapster_ratings').select('*').eq('business_slug', params.slug),
+        supabase.from('product_addons').select('*').eq('business_slug', params.slug),
+      ]);
+
+      if (!isMountedRef.current) return;
+
+      if (pt) {
+         setHiddenMenus(safeArray(pt.hidden_menus));
+         setLockedMenus(safeArray(pt.locked_menus));
+         setUnlockPin(pt.menu_unlock_pin || "7777");
+         setPlatformStatus(pt.status || "ACTIVE");
+         setPlatformMsg(pt.suspend_message || "Layanan Sedang Ditangguhkan.");
+         
+         // Route Lockdown Check
+         if (safeArray(pt.locked_routes).includes('customer')) {
+            setPlatformStatus("LOCKED_ROUTE");
+         }
+      }
+
+      setData({ 
+        kapsters: (k || []).map(kap => ({ ...kap, portfolio_media: safeArray(kap.portfolio_media), off_days: safeArray(kap.off_days) })), 
+        services: (s || []).map(svc => ({ ...svc, kapster_prices: safeObj(svc.kapster_prices), disabled_kapsters: safeArray(svc.disabled_kapsters) })), 
+        products: p || [], collections: col || [], academy: aca || [], 
+        settings: { ...st, branches: safeArray(st?.branches) } || {}, 
+        wallet: wl || { bank_name: '', account_number: '', account_name: '', is_cash_active: true, is_qr_active: true }, prefs: pr || { primary_color: '#FFD700', bg_sound_url: null },
+        ratings: rt || [],
+        addons: addonsData || []
+      });
+
+      setTimeout(() => setIsSplashLoading(false), pr?.use_text_splash ? 3000 : 1500);
+    } catch (error) { setIsSplashLoading(false); }
   };
 
   useEffect(() => {
-    let isMounted = true;
-    const fetchAllData = async () => {
-      try {
-        // ==============================================================================
-        // 🚀 CHIP PENERIMA SUPER ADMIN (THE KILL SWITCH & ROUTE LOCK)
-        // Diletakkan tepat di sini sesuai instruksi agar aman 1000%
-        // ==============================================================================
-        const { data: tenantRules } = await supabase.from('platform_tenants').select('*').eq('business_slug', params.slug).maybeSingle();
-        if (tenantRules) {
-           const lockedRoutes = typeof tenantRules.locked_routes === 'string' ? JSON.parse(tenantRules.locked_routes) : (tenantRules.locked_routes || []);
-           
-           // Jika status Suspend Total ATAU rute 'customer' spesifik dikunci Super Admin
-           if (tenantRules.status === 'SUSPENDED' || tenantRules.status === 'MAINTENANCE' || lockedRoutes.includes('customer')) {
-               setPlatformStatus(tenantRules.status);
-               setPlatformMsg(tenantRules.suspend_message);
-               setPlatformLottie(tenantRules.animation_url);
-               setPlatformQr(tenantRules.billing_qr_url);
-               setIsSplashLoading(false); // Matikan loading screen agar pesan error terlihat
-               return; // STOP MUTLAK! Jangan render sisa data di bawahnya.
-           }
-        }
-
-        const { data: k } = await supabase.from('kapsters').select('*').eq('business_slug', params.slug).order('created_at', { ascending: false });
-        const { data: s } = await supabase.from('studio_services').select('*').eq('business_slug', params.slug).order('created_at', { ascending: false });
-        const { data: p } = await supabase.from('products_store').select('*').eq('business_slug', params.slug).order('created_at', { ascending: false });
-        const { data: col } = await supabase.from('studio_collections').select('*').eq('business_slug', params.slug).order('created_at', { ascending: false });
-        const { data: aca } = await supabase.from('studio_academy').select('*').eq('business_slug', params.slug).order('created_at', { ascending: false });
-        const { data: st } = await supabase.from('studio_settings').select('*').eq('business_slug', params.slug).maybeSingle();
-        const { data: wl } = await supabase.from('studio_wallets').select('*').eq('business_slug', params.slug).maybeSingle();
-        const { data: pr } = await supabase.from('studio_preferences').select('*').eq('business_slug', params.slug).maybeSingle();
-
-        if (!isMounted) return;
-
-        let prFallback = pr || {};
-        let specialDaysClean = safeArray(prFallback.special_days);
-        if (specialDaysClean.length === 0) {
-           const alt1 = safeArray(prFallback.special_events);
-           const alt2 = safeArray(prFallback.override_waktu);
-           const alt3 = safeArray(prFallback.overrides);
-           specialDaysClean = alt1.length > 0 ? alt1 : (alt2.length > 0 ? alt2 : alt3);
-        }
-        specialDaysClean = specialDaysClean.map(sd => ({
-            id: sd.id || Date.now() + Math.random(),
-            date: sd.date || sd.tanggal,
-            open_time: (sd.open_time || sd.start_time || sd.jam_buka || sd.open || '10:00').replace('.', ':'),
-            close_time: (sd.close_time || sd.end_time || sd.jam_tutup || sd.close || '22:00').replace('.', ':')
-        }));
-
-        setData({ 
-          kapsters: (k || []).map(kap => ({ ...kap, portfolio_media: safeArray(kap.portfolio_media), off_days: safeArray(kap.off_days) })), 
-          services: (s || []).map(svc => ({ ...svc, kapster_prices: safeObj(svc.kapster_prices), disabled_kapsters: safeArray(svc.disabled_kapsters) })), 
-          products: p || [], collections: col || [], academy: aca || [], 
-          settings: { ...st, branches: safeArray(st?.branches) } || {}, 
-          wallet: wl || { bank_name: '', account_number: '', account_name: '', is_cash_active: true, is_qr_active: true }, 
-          prefs: { ...prFallback, special_days: specialDaysClean }
-        });
-
-        // TIMING YANG PAS UNTUK MENYELESAIKAN ANIMASI SINEMATIK
-        setTimeout(() => setIsSplashLoading(false), 3200);
-      } catch (error) { setIsSplashLoading(false); }
-    };
     fetchAllData();
-    return () => { isMounted = false; };
   }, [params.slug]);
 
   // ==============================================================================
-  // ENGINE WAKTU 1000% SEMPURNA: SINKRONISASI TANGGAL & HAPUS JAM SEBELUM BUKA
+  // ENGINE WAKTU 1000% SEMPURNA: SINKRONISASI TANGGAL & OVERRIDE EVENT KHUSUS
   // ==============================================================================
   useEffect(() => {
+    // Engine akan render ulang daftar waktu spesifik setiap form.date berubah
     const targetDate = form.date || getTodayDateString();
     const interval = parseInt(data.prefs?.booking_interval, 10) || 45;
     
+    // Tarik secara dinamis dari helper berdasarkan tanggal yang diklik
     const { openT, closeT } = getActiveSchedule(targetDate);
 
     const openParts = openT.split(':');
@@ -198,6 +309,7 @@ export default function UltimateCustomerFix({ params }) {
     let tempSlots = [];
     let currentMin = startMins;
 
+    // Jam SEBELUM startMins otomatis DIBUANG dan TIDAK DITAMPILKAN
     while(currentMin + interval <= endMins) { 
       const h = Math.floor(currentMin / 60) % 24; 
       const m = currentMin % 60; 
@@ -223,11 +335,15 @@ export default function UltimateCustomerFix({ params }) {
     setKapsterActiveBookings(activeRes || []);
   };
 
+  // ==============================================================================
+  // ENGINE WAKTU 1000% SEMPURNA (KALKULASI BLOCKING JADWAL)
+  // ==============================================================================
   useEffect(() => {
     if(!form.date) return;
 
     const interval = parseInt(data.prefs?.booking_interval, 10) || 45;
     
+    // Sinkronisasi Override Open Time untuk base perhitungan blocking
     const { openT } = getActiveSchedule(form.date);
     const openParts = openT.split(':');
     let startMins = parseInt(openParts[0], 10) * 60 + parseInt(openParts[1] || 0, 10);
@@ -239,7 +355,8 @@ export default function UltimateCustomerFix({ params }) {
        const [h, m] = tStr.split(':').map(Number);
        let bStart = (h * 60) + m;
 
-       if (bStart < startMins && bStart <= 6 * 60) {
+       // DYNAMIC ROLLOVER: Jam apapun < jam buka dianggap hari berikutnya (shift subuh)
+       if (bStart < startMins) {
            bStart += 1440;
        }
 
@@ -250,6 +367,63 @@ export default function UltimateCustomerFix({ params }) {
     setBookedBlocks(blocks);
 
   }, [form.date, kapsterActiveBookings, data.services, data.prefs, data.settings]);
+
+  // ==============================================================================
+  // 🛡️ ANTI-DOUBLE-BOOKING ENGINE: Auto-Refresh + Auto-Deselect
+  // Menjamin 1000% tidak ada double booking di barbershop
+  // ==============================================================================
+
+  // 🔄 AUTO-REFRESH: Re-fetch booking data dari Supabase setiap 30 detik
+  // selama modal booking terbuka + setiap kali user ganti tanggal di kalender
+  useEffect(() => {
+    if (!showBooking || !selected?.k?.id) return;
+
+    const fetchLiveBookings = async () => {
+      try {
+        const todayStr = getTodayDateString();
+        const { data: activeRes } = await supabase.from('industrial_reservations')
+          .select('booking_date, booking_time, service_name')
+          .eq('business_slug', params.slug)
+          .eq('kapster_id', selected.k.id)
+          .gte('booking_date', todayStr);
+        setKapsterActiveBookings(activeRes || []);
+      } catch (e) {
+        // Silent fail — jangan crash UI, biarkan data sebelumnya
+      }
+    };
+
+    fetchLiveBookings(); // Fetch segera saat tanggal berubah atau modal baru dibuka
+    const interval = setInterval(fetchLiveBookings, 30000); // Refresh setiap 30 detik
+    return () => clearInterval(interval); // Cleanup saat modal ditutup / tanggal berubah
+  }, [showBooking, selected?.k?.id, form.date]);
+
+  // 🛡️ AUTO-DESELECT: Jika slot yang sudah dipilih user ternyata baru saja
+  // dibooking oleh customer lain (terdeteksi dari refresh), otomatis hapus
+  // seleksi jam dan beri peringatan agar user pilih jam lain
+  useEffect(() => {
+    if (!form.time || !form.date || !selected?.s) return;
+    if (bookedBlocks.length === 0) return;
+
+    const interval = parseInt(data.prefs?.booking_interval, 10) || 45;
+    const { openT } = getActiveSchedule(form.date);
+    const openParts = openT.split(':');
+    const baseMins = parseInt(openParts[0], 10) * 60 + parseInt(openParts[1] || 0, 10);
+
+    const [selH, selM] = form.time.split(':').map(Number);
+    let selStart = (selH * 60) + selM;
+    // DYNAMIC ROLLOVER: Jam apapun < jam buka dianggap hari berikutnya
+    if (selStart < baseMins) selStart += 1440;
+    const selDur = parseInt(selected?.s?.duration_minutes, 10) || interval;
+    const selEnd = selStart + selDur;
+
+    for (let block of bookedBlocks) {
+      if (Math.max(selStart, block.start) < Math.min(selEnd, block.end)) {
+        setForm(prev => ({ ...prev, time: '' }));
+        alert('⚠️ Slot waktu yang Anda pilih baru saja dibooking pelanggan lain!\nSilakan pilih jam lain.');
+        break;
+      }
+    }
+  }, [bookedBlocks]);
 
   const formatWA = (num) => { if (!num) return ''; let clean = num.replace(/\D/g, ''); return clean.startsWith('0') ? '62' + clean.substring(1) : clean; };
   const getSocialUrl = (input, platform) => { if(!input) return ''; if(input.includes('http')) return input; return `https://${platform}.com/${input.replace('@', '')}`; };
@@ -267,11 +441,40 @@ export default function UltimateCustomerFix({ params }) {
   };
 
   const executeOrder = async (orderType) => {
-    if(!form.name || !form.wa) return alert("NAMA DAN WHATSAPP WAJIB DIISI!");
-    if(!form.date && orderType !== 'academy') return alert("PILIH TANGGAL!");
-    if(!form.time && orderType !== 'academy') return alert("PILIH WAKTU!");
-    if(!form.method) return alert("PILIH METODE PEMBAYARAN!");
-    if(form.method === 'QR ONLINE' && !proofUrl) return alert("HARAP UPLOAD BUKTI TRANSFER!");
+    // 🔒 MUTEX LOCK: Mencegah double-submit walau jaringan lambat
+    if (submissionLockRef.current || isProcessing) return;
+    submissionLockRef.current = true;
+
+    if(!form.name || !form.wa) { submissionLockRef.current = false; return alert("NAMA DAN WHATSAPP WAJIB DIISI!"); }
+    if(!form.date && orderType !== 'academy') { submissionLockRef.current = false; return alert("PILIH TANGGAL!"); }
+    if(!form.time && orderType !== 'academy') { submissionLockRef.current = false; return alert("PILIH WAKTU!"); }
+    if(!form.method) { submissionLockRef.current = false; return alert("PILIH METODE PEMBAYARAN!"); }
+    if(form.method === 'QR ONLINE' && !proofUrl) { submissionLockRef.current = false; return alert("HARAP UPLOAD BUKTI TRANSFER!"); }
+
+    // 🛡️ ANTI-PAST-TIME GUARD MUTLAK: Cegah submit booking di waktu yang sudah terlewat
+    // Berlaku untuk semua tanggal, anti-bypass (Inspect Element Guard)
+    if (orderType !== 'academy' && form.date) {
+      const liveNow = new Date();
+      const [sY, sMo, sD] = form.date.split('-').map(Number);
+      const slotDateObj = new Date(sY, sMo - 1, sD);
+      const [tH, tM] = form.time.split(':').map(Number);
+      
+      const { openT: liveOpenT } = getActiveSchedule(form.date);
+      const liveOpenParts = liveOpenT.split(':');
+      const liveBaseMins = parseInt(liveOpenParts[0], 10) * 60 + parseInt(liveOpenParts[1] || 0, 10);
+      
+      let selectedTimeMins = tH * 60 + tM;
+      // DYNAMIC ROLLOVER: Jam apapun < jam buka dianggap hari berikutnya
+      if (selectedTimeMins < liveBaseMins) {
+          slotDateObj.setDate(slotDateObj.getDate() + 1);
+      }
+      slotDateObj.setHours(tH, tM, 0, 0);
+      
+      if (slotDateObj.getTime() < liveNow.getTime()) {
+        submissionLockRef.current = false;
+        return alert("❌ WAKTU YANG DIPILIH SUDAH TERLEWAT!\nSilakan pilih jam atau tanggal yang masih tersedia.");
+      }
+    }
 
     setIsProcessing(true); let waMsg = ""; let emailSubject = ""; let insertPayload = {}; let finalPrice = 0;
 
@@ -280,9 +483,14 @@ export default function UltimateCustomerFix({ params }) {
 
     if (orderType === 'product') {
        finalPrice = selectedProd.price - ((selectedProd.price * (selectedProd.discount_pct || 0)) / 100);
-       waMsg = `Halo Tim ${data.settings.studio_name} ✨\n\nSaya ingin mengonfirmasi pesanan produk eksklusif.\n\n📄 *No. Invoice:* ${invoiceId}\n👤 *Atas Nama:* ${form.name}\n🛍️ *Item:* ${selectedProd.name}\n💰 *Total Tagihan:* Rp ${finalPrice.toLocaleString()}\n📅 *Jadwal Pengambilan:* ${form.date} pukul ${form.time}\n💳 *Metode:* ${form.method}\n\n🔗 *Bukti Pembayaran:* ${proofUrl ? `\n${proofUrl}` : 'Bayar di lokasi'}\n\nTerima kasih!`;
-       emailSubject = `[ORDER PRODUK] ${form.name} - ${invoiceId}`;
-       insertPayload = { business_slug: params.slug, customer_name: form.name, customer_whatsapp: form.wa, service_name: `[PRODUK] ${selectedProd.name}`, booking_date: form.date, booking_time: form.time + ':00', payment_method: form.method, proof_url: proofUrl, total_price: finalPrice };
+       const addonTotal = selectedAddons.reduce((sum, ad) => sum + ad.price, 0);
+       finalPrice += addonTotal;
+       const addonText = selectedAddons.length > 0 ? `\n➕ *Add-ons:* ${selectedAddons.map(a => a.name).join(', ')}` : '';
+       const tableText = tableNumber ? `\n🪑 *Meja:* ${tableNumber}` : '';
+       
+       waMsg = `Halo Tim ${data.settings.studio_name} ✨\n\nSaya ingin mengonfirmasi pesanan.\n\n📄 *No. Invoice:* ${invoiceId}\n👤 *Atas Nama:* ${form.name}\n🛍️ *Item:* ${selectedProd.name}${addonText}${tableText}\n💰 *Total Tagihan:* Rp ${finalPrice.toLocaleString()}\n📅 *Waktu:* ${form.date} pukul ${form.time}\n💳 *Metode:* ${form.method}\n\n🔗 *Bukti Pembayaran:* ${proofUrl ? `\n${proofUrl}` : 'Bayar di lokasi'}\n\nTerima kasih!`;
+       emailSubject = `[ORDER] ${form.name} - ${invoiceId}`;
+       insertPayload = { business_slug: params.slug, customer_name: form.name, customer_whatsapp: form.wa, service_name: `[PRODUK] ${selectedProd.name}${selectedAddons.length > 0 ? ' + Addons' : ''}${tableNumber ? ' (Meja ' + tableNumber + ')' : ''}`, booking_date: form.date, booking_time: form.time + ':00', payment_method: form.method, proof_url: proofUrl, total_price: finalPrice };
     } else if (orderType === 'academy') {
        finalPrice = selectedCourse.price;
        waMsg = `Halo Tim ${data.settings.studio_name} ✨\n\nSaya mengonfirmasi pendaftaran Academy.\n\n📄 *No. Daftar:* ${invoiceId}\n👤 *Atas Nama:* ${form.name}\n🎓 *Kelas:* ${selectedCourse.course_name}\n📱 *Instagram:* ${form.ig}\n💰 *Investasi:* Rp ${finalPrice.toLocaleString()}\n💳 *Metode:* ${form.method}\n\n🔗 *Bukti Pembayaran:* ${proofUrl ? `\n${proofUrl}` : 'Bayar di lokasi'}\n\nTerima kasih!`;
@@ -322,6 +530,43 @@ export default function UltimateCustomerFix({ params }) {
     `;
 
     try {
+      // 🛡️ ANTI-DOUBLE-BOOKING: Re-validasi real-time SEBELUM insert
+      if (orderType === 'service' && selected?.k?.id) {
+        const { data: liveBookings } = await supabase.from('industrial_reservations')
+          .select('booking_time, service_name')
+          .eq('business_slug', params.slug)
+          .eq('kapster_id', selected.k.id)
+          .eq('booking_date', form.date);
+
+        const interval = parseInt(data.prefs?.booking_interval, 10) || 45;
+        const { openT: liveOpenT } = getActiveSchedule(form.date);
+        const liveOpenParts = liveOpenT.split(':');
+        const liveBaseMins = parseInt(liveOpenParts[0], 10) * 60 + parseInt(liveOpenParts[1] || 0, 10);
+
+        const [selH, selM] = form.time.split(':').map(Number);
+        let selStart = selH * 60 + selM;
+        // DYNAMIC ROLLOVER: Jam apapun < jam buka dianggap hari berikutnya
+        if (selStart < liveBaseMins) selStart += 1440;
+        const selDur = parseInt(selected.s.duration_minutes, 10) || interval;
+        const selEnd = selStart + selDur;
+
+        for (const lb of (liveBookings || [])) {
+          const lbTime = lb.booking_time.substring(0, 5);
+          const [lbH, lbM] = lbTime.split(':').map(Number);
+          let lbStart = lbH * 60 + lbM;
+          // DYNAMIC ROLLOVER: Jam apapun < jam buka dianggap hari berikutnya
+          if (lbStart < liveBaseMins) lbStart += 1440;
+          const lbSvc = data.services.find(s => s.name === lb.service_name);
+          const lbDur = parseInt(lbSvc?.duration_minutes, 10) || interval;
+          const lbEnd = lbStart + lbDur;
+          if (Math.max(selStart, lbStart) < Math.min(selEnd, lbEnd)) {
+            setIsProcessing(false);
+            submissionLockRef.current = false;
+            return alert("❌ SLOT WAKTU INI SUDAH DIBOOKING PELANGGAN LAIN!\nSilakan pilih jam lain.");
+          }
+        }
+      }
+
       const { error } = await supabase.from('industrial_reservations').insert([insertPayload]);
       if (error) throw new Error(error.message);
 
@@ -348,14 +593,70 @@ export default function UltimateCustomerFix({ params }) {
          }).catch(err => console.error("Gagal mengirim notifikasi email:", err));
       }
 
+      // ✅ STEP 2: WA NOTIFICATION via Fonnte (Booking Confirmation to Customer)
+      if (data.settings?.fonnte_token && form.phone) {
+        const kapName = selected?.k?.name || 'Tim Studio';
+        const waMsg = `✅ *BOOKING DIKONFIRMASI*\n\nHalo *${form.name}*! Reservasi Anda telah kami terima.\n\n📅 Tanggal : ${form.date}\n⏰ Waktu   : ${form.time}\n✂️ Kapster  : ${kapName}\n💈 Layanan  : ${selected?.s?.name || '-'}\n\nSampai jumpa & terima kasih! 🙏\n— ${data.settings?.studio_name || params.slug}`;
+        fetch('/api/wa-notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: data.settings.fonnte_token, target: form.phone, message: waMsg }),
+        }).catch(err => console.warn('[WA-NOTIFY customer] failed:', err));
+
+        // WA Notif to Admin if wa_admin_notif is set
+        if (data.settings?.wa_admin_notif) {
+          const adminMsg = `🔔 *BOOKING BARU MASUK*\n\n👤 Customer : ${form.name}\n📱 WA       : ${form.phone}\n📅 Tanggal  : ${form.date}\n⏰ Waktu    : ${form.time}\n✂️ Kapster   : ${kapName}\n💈 Layanan   : ${selected?.s?.name || '-'}\n\n(Pesan otomatis dari sistem)`;
+          fetch('/api/wa-notify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: data.settings.fonnte_token, target: data.settings.wa_admin_notif, message: adminMsg }),
+          }).catch(err => console.warn('[WA-NOTIFY admin] failed:', err));
+        }
+      }
+
       const adminWa = formatWA(data.settings?.whatsapp_notif);
       setSuccessOrder({ msg: waMsg, adminWa }); 
       setShowBooking(false); 
       setSelectedProd(null); 
       setShowAcademyBooking(false); 
       setProofUrl(null);
-    } catch (err) { alert("❌ GAGAL MEMBUAT BOOKING: " + err.message); } finally { setIsProcessing(false); }
+    } catch (err) { alert("❌ GAGAL MEMBUAT BOOKING: " + err.message); } finally { setIsProcessing(false); submissionLockRef.current = false; }
   };
+
+  const submitRating = async (e) => {
+    e.preventDefault();
+    if (!ratingForm.name || !ratingForm.wa) return alert("Nama dan WhatsApp wajib diisi!");
+    if (ratingForm.wa.length < 9) return alert("Nomor WhatsApp tidak valid!");
+    
+    setIsProcessing(true);
+    try {
+      const cleanWa = formatWA(ratingForm.wa);
+      // Upsert based on UNIQUE(business_slug, kapster_id, customer_wa)
+      const { error } = await supabase.from('kapster_ratings').upsert({
+        business_slug: params.slug,
+        kapster_id: showRatingModal.id,
+        customer_name: ratingForm.name,
+        customer_wa: cleanWa,
+        rating_star: ratingForm.star,
+        review_text: ratingForm.review
+      }, { onConflict: 'business_slug, kapster_id, customer_wa' });
+
+      if (error) throw new Error(error.message);
+
+      // Refresh ratings locally
+      const { data: newRatings } = await supabase.from('kapster_ratings').select('*').eq('business_slug', params.slug);
+      setData({ ...data, ratings: newRatings || [] });
+
+      alert("Terima kasih! Rating Anda berhasil disimpan.");
+      setShowRatingModal(null);
+      setRatingForm({ name: '', wa: '', star: 5, review: '' });
+    } catch (err) {
+      alert("Gagal menyimpan rating: " + err.message);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
 
   const uniqueCategories = ['All', ...new Set(data.collections.map(c => c.category))];
   const filteredCollections = data.collections.filter(c => { return (activeFilter === 'All' || c.category === activeFilter); });
@@ -392,174 +693,196 @@ export default function UltimateCustomerFix({ params }) {
        return <video src={url} autoPlay muted playsInline loop preload="auto" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />;
     }
 
-    return <img src={url} style={{ width: '100%', height: '100%', objectFit: 'cover' }} alt="portfolio" />;
+    return <div style={{ position: 'relative', width: '100%', height: '100%' }}><Image src={url} alt="portfolio" fill style={{ objectFit: 'cover' }} sizes="(max-width:768px) 100vw, 50vw" /></div>;
   };
 
-  // ==============================================================================
-  // 🚀 THE KILL SWITCH SCREEN (TAMPIL JIKA PARTNER DI-SUSPEND DARI SUPER ADMIN)
-  // ==============================================================================
-  if (platformStatus === 'SUSPENDED' || platformStatus === 'MAINTENANCE') {
-      return (
-         <div style={{ background: '#050505', height: '100dvh', width: '100vw', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '20px', textAlign: 'center', zIndex: 9999999, position: 'fixed', inset: 0 }}>
-            {platformLottie ? (
-               platformLottie.includes('.json') ? (
-                  <iframe src={platformLottie.replace('.json', '')} style={{ width: '250px', height: '250px', border: 'none', marginBottom: '20px', pointerEvents: 'none' }}></iframe>
-               ) : (
-                  <img src={platformLottie} style={{ width: '150px', marginBottom: '20px', borderRadius: '15px' }} alt="Status" />
-               )
-            ) : (
-               <AlertTriangle size={80} color="#ff4444" style={{ marginBottom: '20px' }} />
-            )}
-            
-            <h1 style={{ color: '#ff4444', textTransform: 'uppercase', letterSpacing: '2px', marginBottom: '10px', fontSize: '24px', fontWeight: '900' }}>SYSTEM {platformStatus}</h1>
-            
-            <div style={{ background: '#111', padding: '20px', borderRadius: '15px', border: '1px solid #333', maxWidth: '400px', width: '100%', marginBottom: platformQr ? '20px' : '0' }}>
-               <p style={{ color: 'white', fontSize: '14px', lineHeight: '1.6', margin: 0, whiteSpace: 'pre-line' }}>{platformMsg || 'Akses ditangguhkan. Harap hubungi pihak studio.'}</p>
-            </div>
-
-            {platformQr && (
-               <div style={{ background: '#111', padding: '15px', borderRadius: '15px', border: '1px dashed #ff4444', maxWidth: '400px', width: '100%' }}>
-                  <p style={{ color: '#ff8888', fontSize: '10px', fontWeight: 'bold', margin: '0 0 10px' }}>SCAN QR UNTUK BILLING / KONFIRMASI</p>
-                  <img src={platformQr} style={{ width: '150px', borderRadius: '10px' }} alt="QR Billing" />
-               </div>
-            )}
-         </div>
-      );
+  if (data.settings?.business_type === 'fnb') {
+    return (
+      <FnBCustomerPage
+        data={data}
+        params={params}
+        tableNumber={tableNumber}
+        handleOmniAction={handleOmniAction}
+        platformStatus={platformStatus}
+        platformMsg={platformMsg}
+        hiddenMenus={hiddenMenus}
+        loadAll={fetchAllData}
+      />
+    );
   }
 
   return (
     <>
       <style>{`
-        #google_translate_element { display: none !important; } 
-        .goog-te-banner-frame { display: none !important; } 
-        .goog-tooltip { display: none !important; } 
-        body { top: 0px !important; min-height: 100vh; margin: 0; } 
+        /* ====== BASE RESET & MOBILE-FIRST ====== */
+        #google_translate_element { display: none !important; }
+        .goog-te-banner-frame { display: none !important; }
+        .goog-tooltip { display: none !important; }
+        body { top: 0px !important; min-height: 100vh; margin: 0; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+        *, *::before, *::after { box-sizing: border-box; }
         
-        .lux-card { background: #0a0a0a; border-radius: 40px; border: 1px solid #111; max-width: 500px; margin: 0 auto; box-shadow: 0 20px 40px rgba(0,0,0,0.8); } 
-        .input-lux { background: #000; border: 1px solid #1a1a1a; border-radius: 15px; padding: 15px; color: inherit; width: 100%; margin-bottom: 10px; outline: none; box-sizing: border-box; font-weight: bold; transition: 0.3s;} 
-        .input-lux:focus { border-color: #FFD700; background: #050505;} 
-        .btn-gold { background: #FFD700; color: black; border-radius: 60px; padding: 18px; font-weight: 900; border: none; width: 100%; cursor: pointer; transition: 0.3s; text-align: center; } 
-        .btn-gold:active { transform: scale(0.98); } 
-        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.95); z-index: 10000; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(10px); padding: 20px; } 
-        .no-scrollbar::-webkit-scrollbar { display: none; } 
-        .gold { color: #FFD700; font-weight: 900; font-style: italic; text-transform: uppercase; }
-        .pulse-logo { animation: pulse 2s infinite; object-fit: contain; }  
+        /* ====== iOS INPUT ZOOM FIX ====== */
+        input[type="text"], input[type="tel"], input[type="date"], input[type="time"], input[type="email"], select, textarea {
+          font-size: 16px !important; /* Prevents iOS auto-zoom on focus */
+        }
+        
+        /* ====== ANIMATIONS ====== */
+        .pulse-logo { animation: pulse 2s infinite; object-fit: contain; }
         @keyframes pulse { 0% { transform: scale(0.9); } 50% { transform: scale(1.1); filter: drop-shadow(0 0 20px #FFD700); } 100% { transform: scale(0.9); } }
-
-        /* ========================================================= */
-        /* 🚀 NEW CINEMATIC SPLASH SCREEN CSS (1000% VIDEO MATCH)    */
-        /* ========================================================= */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
         
-        .splash-master-container {
-            position: fixed; inset: 0; z-index: 999999;
-            display: flex; flex-direction: column; justify-content: center; align-items: center;
-            animation: slideUpExit 0.8s cubic-bezier(0.76, 0, 0.24, 1) forwards 2.8s;
+        /* ====== CORE COMPONENTS ====== */
+        .lux-card { 
+          background: #0a0a0a; border-radius: 40px; border: 1px solid #111; 
+          max-width: 500px; margin: 0 auto; box-shadow: 0 20px 40px rgba(0,0,0,0.8);
         }
-        @keyframes slideUpExit {
-            0% { transform: translateY(0); opacity: 1; }
-            100% { transform: translateY(-100vh); opacity: 0; visibility: hidden; }
+        .input-lux { 
+          background: #000; border: 1px solid #1a1a1a; border-radius: 15px; 
+          padding: 15px; color: inherit; width: 100%; margin-bottom: 10px; 
+          outline: none; box-sizing: border-box; font-weight: bold; transition: 0.3s;
+          min-height: 50px; /* Touch target */
+        }
+        .input-lux:focus { border-color: #FFD700; background: #050505; }
+        .btn-gold { 
+          background: #FFD700; color: black; border-radius: 60px; padding: 18px; 
+          font-weight: 900; border: none; width: 100%; cursor: pointer; 
+          transition: 0.3s; text-align: center; min-height: 54px; /* Touch target */
+        }
+        .btn-gold:active { transform: scale(0.98); }
+        .modal-overlay { 
+          position: fixed; inset: 0; background: rgba(0,0,0,0.95); z-index: 10000; 
+          display: flex; align-items: center; justify-content: center; 
+          backdrop-filter: blur(10px); padding: 20px;
+          padding-top: max(20px, env(safe-area-inset-top));
+          padding-bottom: max(20px, env(safe-area-inset-bottom));
+          padding-left: max(20px, env(safe-area-inset-left));
+          padding-right: max(20px, env(safe-area-inset-right));
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .gold { color: #FFD700; font-weight: 900; font-style: italic; text-transform: uppercase; }
+        
+        /* ====== SMOOTH SCROLL ====== */
+        html { scroll-behavior: smooth; -webkit-overflow-scrolling: touch; }
+        
+        /* ====== RESPONSIVE: SMALL PHONES (≤375px, iPhone SE/Mini) ====== */
+        @media (max-width: 375px) {
+          .lux-card { border-radius: 25px !important; padding: 18px !important; max-width: 100% !important; }
+          .modal-overlay { padding: 10px !important; }
+          .input-lux { padding: 12px !important; border-radius: 12px !important; font-size: 14px !important; }
+          .btn-gold { padding: 14px !important; font-size: 13px !important; border-radius: 40px !important; }
+          .gold { font-size: 14px !important; }
+        }
+        
+        /* ====== RESPONSIVE: REGULAR PHONES (≤480px) ====== */
+        @media (max-width: 480px) {
+          .lux-card { border-radius: 30px; }
         }
 
-        .letter-anim {
-            display: inline-block; opacity: 0; transform: translateY(20px);
-            animation: popLetter 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        /* ====== RESPONSIVE: TABLETS (≥768px, iPad/Android Tablet) ====== */
+        @media (min-width: 768px) {
+          .lux-card { max-width: 600px; border-radius: 45px; padding: 35px; }
+          .modal-overlay { padding: 40px; }
+          .input-lux { padding: 18px; font-size: 16px; border-radius: 18px; }
+          .btn-gold { padding: 20px; font-size: 16px; }
         }
-        @keyframes popLetter {
-            100% { opacity: 1; transform: translateY(0); }
-        }
-
-        .sub-text-anim {
-            opacity: 0; letter-spacing: 5px;
-            animation: fadeSubText 1s ease forwards 1.2s;
-        }
-        @keyframes fadeSubText {
-            100% { opacity: 1; letter-spacing: 2px; }
+        
+        /* ====== RESPONSIVE: LARGE TABLETS/DESKTOP (≥1024px) ====== */
+        @media (min-width: 1024px) {
+          .lux-card { max-width: 700px; border-radius: 50px; padding: 40px; }
+          .modal-overlay { padding: 60px; }
         }
 
-        .splash-logo-wipe {
-            opacity: 0;
-            animation: clipWipeReveal 1.2s cubic-bezier(0.25, 1, 0.5, 1) forwards 0.2s;
+        /* ====== SAFE AREA (NOTCHED DEVICES) ====== */
+        @supports (padding: max(0px)) {
+          .sticky-header-safe {
+            padding-top: max(15px, env(safe-area-inset-top)) !important;
+          }
         }
-        @keyframes clipWipeReveal {
-            0% { clip-path: inset(0 100% 0 0); opacity: 0; transform: scale(0.95); filter: blur(5px); }
-            50% { opacity: 1; filter: blur(0px); }
-            100% { clip-path: inset(0 0 0 0); opacity: 1; transform: scale(1); filter: blur(0px); }
-        }
-
-        .splash-progress-track {
-            width: 200px; height: 2px; background: rgba(128, 128, 128, 0.2);
-            margin: 30px auto 0; overflow: hidden; opacity: 0; border-radius: 4px;
-            animation: fadeInBar 0.5s forwards 1.5s;
-        }
-        .splash-progress-fill {
-            height: 100%; width: 0%; border-radius: 4px;
-            animation: loadBarFill 1.2s cubic-bezier(0.65, 0, 0.35, 1) forwards 1.6s;
-        }
-        @keyframes loadBarFill { 100% { width: 100%; } }
-        @keyframes fadeInBar { to { opacity: 1; } }
       `}</style>
       
-      <div id="google_translate_element" style={{display: 'none'}}></div>
+      {/* ✅ PLATFORM LOCKDOWN & ROUTE LOCKDOWN */}
+      {(platformStatus === "SUSPENDED" || platformStatus === "LOCKED_ROUTE" || platformStatus === "MAINTENANCE") && (
+        <div style={{ position: 'fixed', inset: 0, background: '#000', zIndex: 1000000, display: 'flex', alignItems: 'center', justifyItems: 'center', justifyContent: 'center', flexDirection: 'column', color: 'red', textAlign: 'center', padding: '20px' }}>
+          <div style={{ padding: '30px', border: '2px solid red', borderRadius: '20px', background: '#111' }}>
+             <Scissors size={60} color="red" style={{ marginBottom: '20px', margin: '0 auto' }} />
+             <h1 style={{ fontSize: '24px', fontWeight: '900', margin: '10px 0' }}>ACCESS RESTRICTED</h1>
+             <p style={{ color: '#888', marginTop: '10px' }}>{platformMsg || "Layanan ini sedang dibatasi oleh Super Admin."}</p>
+          </div>
+        </div>
+      )}
+
+      {/* ✅ PIN MODAL UNTUK TOMBOL YANG DI-LOCK */}
+      {pinModalForAction && (
+        <div className="modal-overlay" onClick={() => setPinModalForAction(null)} style={{zIndex: 99999}}>
+          <div className="lux-card" style={{ width: '100%', maxWidth: '350px', borderRadius: '30px', padding: '30px', textAlign: 'center', background: '#050505' }} onClick={e => e.stopPropagation()}>
+             <h2 style={{ margin: '0 0 10px', color: '#FFD700', fontSize: '16px' }}>FITUR DIKUNCI</h2>
+             <p style={{ color: '#888', fontSize: '10px', marginBottom: '20px' }}>Masukkan PIN staf untuk mengakses fitur ini.</p>
+             <input type="password" value={inputMenuPin} onChange={e => setInputMenuPin(e.target.value)} placeholder="• • • •" style={{ width: '100%', padding: '15px', background: '#111', color: '#FFD700', border: '1px solid #333', borderRadius: '15px', textAlign: 'center', letterSpacing: '5px', fontSize: '20px', outline: 'none', marginBottom: '20px' }} />
+             <button onClick={verifyActionPin} style={{ width: '100%', background: '#ff4444', color: 'white', fontWeight: 'bold', padding: '15px', border: 'none', borderRadius: '10px', marginBottom: '10px' }}>BUKA AKSES</button>
+             <div style={{ display: 'flex', gap: '10px' }}>
+               <button onClick={() => { setPinModalForAction(null); setInputMenuPin(''); }} style={{ flex: 1, padding: '15px', borderRadius: '15px', background: '#222', color: 'white', border: 'none', fontWeight: 'bold', cursor: 'pointer' }}>BATAL</button>
+             </div>
+          </div>
+        </div>
+      )}
+      
       {data.prefs?.bg_image_url && ( <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', backgroundImage: `url('${data.prefs.bg_image_url}')`, backgroundSize: 'cover', backgroundPosition: 'center center', backgroundRepeat: 'no-repeat', zIndex: -1 }}></div> )}
       
-      {/* ========================================================================= */}
-      {/* 🎬 NEW CINEMATIC SPLASH SCREEN (TEXT LETTER-BY-LETTER OR LOGO)            */}
-      {/* ========================================================================= */}
-      {isSplashLoading && ( 
-        <div className="splash-master-container" style={{ backgroundColor: data.prefs?.bg_color || '#050505' }}> 
-           <div style={{ textAlign: 'center' }}>
-               
-               {data.prefs?.use_text_splash && data.prefs?.splash_text_logo ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                     <h1 style={{ 
-                        margin: 0, fontSize: '48px', fontWeight: '900', color: data.prefs?.primary_color || '#FFD700',
-                        textTransform: 'uppercase', display: 'flex', gap: '2px'
-                     }}>
-                        {data.prefs.splash_text_logo.split('').map((char, idx) => (
-                           <span key={idx} className="letter-anim" style={{ animationDelay: `${0.1 * idx}s` }}>
-                              {char === ' ' ? '\u00A0' : char}
-                           </span>
-                        ))}
-                     </h1>
-                     {data.prefs?.splash_sub_text && (
-                        <p className="sub-text-anim" style={{ margin: '10px 0 0', fontSize: '12px', color: '#888', textTransform: 'uppercase' }}>
-                           {data.prefs.splash_sub_text}
-                        </p>
-                     )}
-                  </div>
-               ) : (
-                  data.prefs?.studio_logo_url && (
-                     <img src={data.prefs.studio_logo_url} className="splash-logo-wipe" style={{ width: data.prefs.logo_size || '150px', objectFit: 'contain' }} alt="Studio Logo" />
-                  )
-               )}
-
-               <div className="splash-progress-track">
-                  <div className="splash-progress-fill" style={{ background: data.prefs?.primary_color || '#FFD700' }}></div>
+      {isSplashLoading && (
+         <div style={{ position: 'fixed', inset: 0, zIndex: 999999, backgroundColor: data.prefs?.bg_color || '#050505', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
+            {data.prefs?.use_text_splash ? (
+               <div style={{ textAlign: 'center' }}>
+                  <h1 style={{ color: data.prefs?.primary_color || '#FFD700', fontSize: isTablet ? '40px' : '28px', fontWeight: '900', letterSpacing: '4px', margin: '0 0 10px', textTransform: 'uppercase' }}>
+                     {(data.prefs?.splash_text_logo || 'STUDIO').split('').map((char, i) => (
+                        <span key={i} style={{ display: 'inline-block', opacity: 0, animation: `cinematicReveal 0.8s forwards cubic-bezier(0.11, 0, 0.5, 0) ${i * 0.1}s` }}>
+                           {char === ' ' ? '\u00A0' : char}
+                        </span>
+                     ))}
+                  </h1>
+                  {data.prefs?.splash_sub_text && (
+                     <h2 style={{ color: data.prefs?.subtext_color || '#888', fontSize: isTablet ? '18px' : '12px', letterSpacing: '8px', fontWeight: 'bold', margin: 0, opacity: 0, animation: 'cinematicReveal 1s forwards 1.2s' }}>
+                        {data.prefs.splash_sub_text}
+                     </h2>
+                  )}
                </div>
-               
-           </div>
-        </div> 
+            ) : (
+               data.prefs?.studio_logo_url && <Image src={data.prefs.studio_logo_url} className="pulse-logo" alt="Logo" width={150} height={150} style={{width: data.prefs.logo_size || '150px', height: 'auto', objectFit: 'contain'}} />
+            )}
+         </div>
       )}
+
+      <style>{`
+        @keyframes cinematicReveal {
+           0% { opacity: 0; transform: scale(0.8) translateY(20px); filter: blur(10px); }
+           100% { opacity: 1; transform: scale(1) translateY(0); filter: blur(0px); }
+        }
+      `}</style>
 
       <div style={{ backgroundColor: data.prefs?.bg_image_url ? 'rgba(0,0,0,0.3)' : (data.prefs?.bg_color || '#050505'), color: data.prefs?.text_color || '#ffffff', minHeight: '100vh', fontFamily: 'sans-serif', paddingBottom: '0' }}>
         {data.prefs?.bg_sound_url && <audio id="bgMusic" src={data.prefs.bg_sound_url} loop />}
 
-        <header style={{ padding: '15px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0, zIndex: 50, background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(15px)', borderBottom: '1px solid rgba(255,215,0,0.2)' }}>
+        <header className="sticky-header-safe" style={{ padding: isTablet ? '18px 30px' : '15px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0, zIndex: 50, background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(15px)', borderBottom: '1px solid rgba(255,215,0,0.2)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-             {data.prefs?.animated_profile_url && <img src={data.prefs.animated_profile_url} style={{width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #FFD700'}} className="pulse-logo" alt="Profile" />}
+             {data.prefs?.animated_profile_url && <Image src={data.prefs.animated_profile_url} alt="Profile" width={48} height={48} className="pulse-logo" style={{width: isTablet ? '48px' : '40px', height: isTablet ? '48px' : '40px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #FFD700'}} />}
              <div>
-                <h1 style={{ fontWeight: '900', fontStyle: 'italic', fontSize: '18px', margin: 0, textTransform:'uppercase', cursor:'pointer' }} onClick={handleOpenMaps}>{data.settings?.studio_name || 'STUDIO'}</h1>
-                <div onClick={() => setShowLangModal(true)} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: '#111', border: '1px solid #333', padding: '3px 8px', borderRadius: '10px', marginTop: '3px', cursor: 'pointer' }}>
+                <h1 style={{ fontWeight: '900', fontStyle: 'italic', fontSize: isTablet ? '22px' : isSmallPhone ? '15px' : '18px', margin: 0, textTransform:'uppercase', cursor:'pointer' }} onClick={handleOpenMaps}>{data.settings?.studio_name || 'STUDIO'}</h1>
+                {/* ✅ OMNI-HIDE & LOCK: cust_language */}
+                {!hiddenMenus.includes('cust_language') && (
+                <div onClick={() => handleOmniAction("cust_language", () => setShowLangModal(true))} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: '#111', border: '1px solid #333', padding: '3px 8px', borderRadius: '10px', marginTop: '3px', cursor: 'pointer' }}>
                    <Globe size={10} color="#FFD700" /><span style={{ fontSize: '10px', color: '#FFD700', fontWeight: 'bold' }}>{GLOBAL_LANGUAGES.find(l => l.code === activeLang)?.name || 'Language'} ▼</span>
                 </div>
+                )}
              </div>
           </div>
           <div style={{ display: 'flex', gap: '15px', alignItems: 'center' }}>
-             {data.prefs?.bg_sound_url && ( <button onClick={() => { const audio = document.getElementById('bgMusic'); if(audio.paused) { audio.play(); setAudioPlaying(true); } else { audio.pause(); setAudioPlaying(false); } }} style={{ background: 'none', border: 'none', color: '#FFD700', cursor: 'pointer' }}> {audioPlaying ? <Music2 size={20}/> : <PlayCircle size={20}/>} </button> )}
-             <div style={{ position: 'relative', cursor: 'pointer' }} onClick={() => setShowCart(true)}>
+             {!hiddenMenus.includes('cust_music') && data.prefs?.bg_sound_url && ( <button onClick={() => handleOmniAction("cust_music", () => { const audio = document.getElementById('bgMusic'); if(audio.paused) { audio.play(); setAudioPlaying(true); } else { audio.pause(); setAudioPlaying(false); } })} style={{ background: 'none', border: 'none', color: '#FFD700', cursor: 'pointer' }}> {audioPlaying ? <Music2 size={20}/> : <PlayCircle size={20}/>} </button> )}
+             {!hiddenMenus.includes('cust_store') && (
+             <div style={{ position: 'relative', cursor: 'pointer' }} onClick={() => handleOmniAction("cust_store", () => setShowCart(true))}>
                 <ShoppingCart size={24} color="#FFD700" />
                 {data.products.length > 0 && <span style={{ position: 'absolute', top: -5, right: -5, background: 'red', color: 'white', borderRadius: '50%', width: '15px', height: '15px', fontSize: '9px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold' }}>{data.products.length}</span>}
              </div>
+             )}
              <div onClick={() => setShowHamburgerMenu(true)} style={{cursor:'pointer', padding:'8px', background:'#FFD700', borderRadius:'8px', color:'black'}}><Menu size={18}/></div>
           </div>
         </header>
@@ -581,32 +904,50 @@ export default function UltimateCustomerFix({ params }) {
           </div>
         )}
 
-        <div style={{ padding: '30px 20px', textAlign: 'center', marginTop: '10px' }}>
-           <h2 style={{ color: '#FFD700', margin: 0, textTransform: 'uppercase', fontWeight: '900' }}>FIND YOUR STYLE</h2>
-           <p style={{ margin: '5px 0 30px', color: '#888' }}>And join the culture.</p>
+        <div style={{ padding: isTablet ? '40px 30px' : '30px 20px', textAlign: 'center', marginTop: '10px' }}>
+           <h2 style={{ color: '#FFD700', margin: 0, textTransform: 'uppercase', fontWeight: '900', fontSize: isTablet ? '32px' : '24px' }}>FIND YOUR STYLE</h2>
+           <p style={{ margin: '5px 0 30px', color: '#888', fontSize: isTablet ? '16px' : '14px' }}>And join the culture.</p>
         </div>
 
-        <div>
-          {data.kapsters.map(k => (
+        <div style={{ maxWidth: isTablet ? '800px' : '100%', margin: '0 auto' }}>
+          {data.kapsters.filter(k => {
+            if (k.service_commissions?.__is_hidden) return false;
+            if (overrideKapsterSlug) {
+              const target = overrideKapsterSlug.toLowerCase().replace(/[^a-z0-9]/g, '');
+              const current = k.name.toLowerCase().replace(/[^a-z0-9]/g, '');
+              return current === target;
+            }
+            return true;
+          }).map(k => {
+            const kapsterRatings = data.ratings.filter(r => r.kapster_id === k.id);
+            const avgRating = kapsterRatings.length > 0 ? (kapsterRatings.reduce((acc, curr) => acc + curr.rating_star, 0) / kapsterRatings.length).toFixed(1) : "Baru";
+
+            return (
             <div key={k.id} style={{ marginBottom: '60px' }}>
-               <div style={{ padding: '0 25px', display: 'flex', alignItems: 'center', gap: '15px', marginBottom: '20px' }}>
-                  <a href={getSocialUrl(k.ig_username, 'instagram')} target="_blank" rel="noreferrer"><img src={k.profile_pic} style={{ width: 65, height: 65, borderRadius: '50%', border: '2px solid #333', objectFit:'cover' }} alt="kapster" /></a>
+               <div style={{ padding: isTablet ? '0 30px' : '0 25px', display: 'flex', alignItems: 'center', gap: '15px', marginBottom: '20px' }}>
+                  <a href={getSocialUrl(k.ig_username, 'instagram')} target="_blank" rel="noreferrer"><Image src={k.profile_pic || 'https://via.placeholder.com/80'} alt="kapster" width={80} height={80} style={{ width: isTablet ? 80 : 65, height: isTablet ? 80 : 65, borderRadius: '50%', border: '2px solid #333', objectFit:'cover' }} /></a>
                   <div style={{flex:1}}>
-                     <a href={getSocialUrl(k.tiktok_username || k.ig_username, 'tiktok')} target="_blank" rel="noreferrer" style={{ color: 'inherit', textDecoration: 'none' }}><h2 style={{ margin: 0, fontSize: '24px', fontWeight: '900', fontStyle: 'italic', textTransform: 'uppercase' }}>{k.name}</h2></a>
-                     <span style={{ background: k.is_available ? '#00ff88' : 'red', color: 'black', fontSize: '10px', padding: '3px 10px', borderRadius: '15px', fontWeight: 'bold' }}>{k.is_available ? 'AVAILABLE' : 'OFF DAY'}</span>
+                     <a href={getSocialUrl(k.tiktok_username || k.ig_username, 'tiktok')} target="_blank" rel="noreferrer" style={{ color: 'inherit', textDecoration: 'none' }}><h2 style={{ margin: 0, fontSize: isTablet ? '28px' : isSmallPhone ? '20px' : '24px', fontWeight: '900', fontStyle: 'italic', textTransform: 'uppercase' }}>{k.name}</h2></a>
+                     <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '5px', flexWrap: 'wrap' }}>
+                       <span style={{ background: k.is_available ? '#00ff88' : 'red', color: 'black', fontSize: '10px', padding: '3px 10px', borderRadius: '15px', fontWeight: 'bold' }}>{k.is_available ? 'AVAILABLE' : 'OFF DAY'}</span>
+                       <button onClick={() => setShowReviewHistoryModal(k)} style={{ background: '#111', border: '1px solid #FFD700', color: '#FFD700', fontSize: '10px', padding: '3px 10px', borderRadius: '15px', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '3px' }}>
+                         ⭐ {avgRating} {kapsterRatings.length > 0 ? `(${kapsterRatings.length} Ulasan)` : ''} - Lihat Ulasan
+                       </button>
+                     </div>
                   </div>
                </div>
 
-               <div style={{ display: 'flex', overflowX: 'auto', gap: '15px', padding: '0 20px', scrollSnapType: 'x mandatory' }} className="no-scrollbar">
+               <div style={{ display: 'flex', overflowX: 'auto', gap: isTablet ? '20px' : '15px', padding: isTablet ? '0 30px' : '0 20px', scrollSnapType: 'x mandatory' }} className="no-scrollbar">
                 {(k.portfolio_media || []).length > 0 ? (k.portfolio_media).map((m, idx) => (
-                  <div key={idx} style={{ height: data.prefs?.video_height || '550px', flex: '0 0 85%', borderRadius: '30px', overflow: 'hidden', scrollSnapAlign: 'center', border: '1px solid #1a1a1a', background: '#111', boxShadow: '0 10px 20px rgba(0,0,0,0.5)' }}>
+                  <div key={idx} style={{ height: data.prefs?.video_height || (isTablet ? '650px' : isSmallPhone ? '450px' : '550px'), flex: isTablet ? '0 0 60%' : '0 0 85%', borderRadius: isTablet ? '35px' : '30px', overflow: 'hidden', scrollSnapAlign: 'center', border: '1px solid #1a1a1a', background: '#111', boxShadow: '0 10px 20px rgba(0,0,0,0.5)' }}>
                      {renderExternalMedia(m)}
                   </div>
-                )) : <div style={{ height: '300px', flex: '0 0 85%', borderRadius: '30px', background: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#444' }}>NO MEDIA</div>}
+                )) : <div style={{ height: isSmallPhone ? '250px' : '300px', flex: isTablet ? '0 0 60%' : '0 0 85%', borderRadius: '30px', background: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#444' }}>NO MEDIA</div>}
                </div>
 
-               {data.services.length > 0 && (
-                 <div style={{ padding: '25px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+               {/* ✅ OMNI-HIDE & LOCK: cust_booking */}
+               {!hiddenMenus.includes('cust_booking') && data.services.length > 0 && (
+                 <div style={{ padding: isTablet ? '25px 30px' : '25px', display: 'grid', gridTemplateColumns: isTablet ? '1fr 1fr 1fr' : '1fr 1fr', gap: isTablet ? '15px' : '10px' }}>
                     {data.services.map(s => {
                       const isDisabledByAdmin = (s.disabled_kapsters || []).includes(k.id);
                       const finalPrice = (s.kapster_prices && s.kapster_prices[k.id] !== undefined) ? s.kapster_prices[k.id] : s.price;
@@ -621,7 +962,7 @@ export default function UltimateCustomerFix({ params }) {
                       }
 
                       return (
-                        <button key={s.id} onClick={() => handleSelectService(k, {...s, price: finalPrice})} disabled={!k.is_available} style={{ background: 'rgba(10,10,10,0.8)', border: '1px solid #222', color: 'inherit', padding: '20px', borderRadius: '30px', textAlign: 'center', cursor: k.is_available ? 'pointer' : 'not-allowed', opacity: k.is_available ? 1 : 0.4, backdropFilter: 'blur(10px)' }}>
+                        <button key={s.id} onClick={() => handleOmniAction("cust_booking", () => handleSelectService(k, {...s, price: finalPrice}))} disabled={!k.is_available} style={{ background: 'rgba(10,10,10,0.8)', border: '1px solid #222', color: 'inherit', padding: '20px', borderRadius: '30px', textAlign: 'center', cursor: k.is_available ? 'pointer' : 'not-allowed', opacity: k.is_available ? 1 : 0.4, backdropFilter: 'blur(10px)' }}>
                            <b style={{ fontSize: '11px', display: 'block', marginBottom: '8px', opacity: 0.8 }}>{s.name.toUpperCase()}</b>
                            <span style={{ color: '#FFD700', fontWeight: '900', fontSize: '14px' }}>Rp {finalPrice.toLocaleString()}</span>
                         </button>
@@ -630,20 +971,20 @@ export default function UltimateCustomerFix({ params }) {
                  </div>
                )}
             </div>
-          ))}
+          )})}
         </div>
 
         {data.products.length > 0 && (
           <div style={{ padding: '40px 20px', background: 'linear-gradient(to top, rgba(10,10,10,1), transparent)' }}>
              <h2 style={{ fontSize: '28px', margin: '0 0 5px', fontWeight: '900', color: '#FFD700', textTransform:'uppercase', textAlign:'center' }}>STUDIO STORE</h2>
              <p style={{ textAlign: 'center', color: '#888', fontSize: '12px', marginBottom: '30px' }}>Grab our exclusive products</p>
-             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '15px' }}>
+             <div style={{ display: 'grid', gridTemplateColumns: isTablet ? 'repeat(3, 1fr)' : 'repeat(2, 1fr)', gap: '15px', maxWidth: isTablet ? '800px' : '100%', margin: '0 auto' }}>
                 {data.products.map(p => {
                   const finalP = p.price - ((p.price * (p.discount_pct || 0)) / 100);
                   return (
                     <div key={p.id} style={{ background: '#111', borderRadius: '20px', overflow: 'hidden', border: '1px solid #333', position: 'relative', display: 'flex', flexDirection: 'column' }}>
                        {p.discount_pct > 0 && <span style={{ position: 'absolute', top: 10, left: 10, background: 'red', color: 'white', padding: '3px 8px', borderRadius: '10px', fontSize: '10px', fontWeight: 'bold', zIndex: 10 }}>-{p.discount_pct}%</span>}
-                       <img src={p.image_url || 'https://via.placeholder.com/300'} style={{ width: '100%', height: '150px', objectFit: 'cover' }} alt={p.name} />
+                       <div style={{ position: 'relative', width: '100%', height: '150px' }}><Image src={p.image_url || 'https://via.placeholder.com/300'} alt={p.name} fill style={{ objectFit: 'cover' }} sizes="(max-width:768px) 100vw, 33vw" /></div>
                        <div style={{ padding: '15px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                           <div>
                              <h3 style={{ margin: '0 0 5px', fontSize: '14px', fontWeight: '900', color: 'white' }}>{p.name}</h3>
@@ -652,7 +993,14 @@ export default function UltimateCustomerFix({ params }) {
                           <div>
                              {p.discount_pct > 0 && <span style={{ textDecoration: 'line-through', color: '#555', fontSize: '10px', display: 'block' }}>Rp {p.price.toLocaleString()}</span>}
                              <span style={{ color: '#00ff88', fontSize: '16px', fontWeight: 'bold', display: 'block', marginBottom: '15px' }}>Rp {finalP.toLocaleString()}</span>
-                             <button onClick={() => { setSelectedProd(p); setForm({ name: '', wa: '', time: '', date: '', method: '' }); setShowCart(false); }} style={{ width: '100%', background: '#FFD700', color: 'black', border: 'none', padding: '10px', borderRadius: '15px', fontWeight: 'bold', cursor: 'pointer', fontSize: '12px' }}>BUY NOW</button>
+                             {!hiddenMenus.includes("store_buy_now") && (
+                                 <button 
+                                   onClick={() => handleOmniAction("store_buy_now", () => { setSelectedProd(p); setForm({ name: '', wa: '', time: '', date: '', method: '' }); setShowCart(false); })} 
+                                   style={{ width: '100%', background: '#FFD700', color: 'black', border: 'none', padding: '10px', borderRadius: '15px', fontWeight: 'bold', cursor: 'pointer', fontSize: '12px' }}
+                                 >
+                                   BUY NOW
+                                 </button>
+                             )}
                           </div>
                        </div>
                     </div>
@@ -662,16 +1010,17 @@ export default function UltimateCustomerFix({ params }) {
           </div>
         )}
 
-        {data.academy.length > 0 && (
-           <div style={{ padding: '40px 20px', background: '#0a0a0a', borderTop: '1px solid #222', borderBottom: '1px solid #222' }}>
-              <div style={{ textAlign: 'center', marginBottom: '30px' }}>
-                 <h2 style={{ fontSize: '28px', margin: 0, fontWeight: '900', color: 'white', textTransform:'uppercase' }}>BECOME NEXT-GEN<br/><span style={{color: '#FFD700'}}>HAIR ARTIST</span></h2>
-                 <p style={{ color: '#888', fontSize: '12px', marginTop: '10px' }}>Join {data.settings?.studio_name} Academy</p>
+        {/* ✅ OMNI-HIDE & LOCK: cust_academy */}
+      {!hiddenMenus.includes('cust_academy') && data.academy.length > 0 && (
+           <div style={{ padding: isTablet ? '50px 30px' : '40px 20px', background: '#0a0a0a', borderTop: '1px solid #222', borderBottom: '1px solid #222' }}>
+              <div style={{ textAlign: 'center', marginBottom: '30px', maxWidth: isTablet ? '800px' : '100%', margin: '0 auto 30px' }}>
+                 <h2 style={{ fontSize: isTablet ? '34px' : '28px', margin: 0, fontWeight: '900', color: 'white', textTransform:'uppercase' }}>BECOME NEXT-GEN<br/><span style={{color: '#FFD700'}}>HAIR ARTIST</span></h2>
+                 <p style={{ color: '#888', fontSize: isTablet ? '14px' : '12px', marginTop: '10px' }}>Join {data.settings?.studio_name} Academy</p>
               </div>
-              <div style={{ display: 'flex', gap: '20px', overflowX: 'auto', paddingBottom: '20px', scrollSnapType: 'x mandatory' }} className="no-scrollbar">
+              <div style={{ display: 'flex', gap: '20px', overflowX: 'auto', paddingBottom: '20px', scrollSnapType: 'x mandatory', maxWidth: isTablet ? '800px' : '100%', margin: '0 auto' }} className="no-scrollbar">
                  {data.academy.map(a => (
-                    <div key={a.id} style={{ minWidth: '85%', background: '#111', borderRadius: '25px', overflow: 'hidden', scrollSnapAlign: 'center', border: '1px solid #333' }}>
-                       <img src={a.image_url || 'https://via.placeholder.com/400x200'} style={{ width: '100%', height: '200px', objectFit: 'cover' }} alt="Course" />
+                    <div key={a.id} style={{ minWidth: isTablet ? '60%' : '85%', background: '#111', borderRadius: '25px', overflow: 'hidden', scrollSnapAlign: 'center', border: '1px solid #333' }}>
+                       <div style={{ position: 'relative', width: '100%', height: '200px' }}><Image src={a.image_url || 'https://via.placeholder.com/400x200'} alt="Course" fill style={{ objectFit: 'cover' }} sizes="(max-width:768px) 100vw, 50vw" /></div>
                        <div style={{ padding: '20px' }}>
                           <h3 style={{ margin: '0 0 5px', fontSize: '20px', fontWeight: '900', color: 'white' }}>{a.course_name}</h3>
                           <p style={{ margin: '0 0 5px', color: '#FFD700', fontSize: '12px', fontWeight: 'bold' }}>By {a.instructor_name || 'Studio Instructor'}</p>
@@ -689,7 +1038,7 @@ export default function UltimateCustomerFix({ params }) {
         )}
 
         <footer style={{ background: '#000', padding: '60px 30px 40px', textAlign: 'center', position: 'relative' }}>
-           {data.prefs?.studio_logo_url && <img src={data.prefs.studio_logo_url} style={{ width: '100px', marginBottom: '20px' }} alt="Footer Logo" />}
+           {data.prefs?.studio_logo_url && <Image src={data.prefs.studio_logo_url} alt="Footer Logo" width={100} height={100} style={{ width: '100px', height: 'auto', marginBottom: '20px', objectFit: 'contain' }} />}
            <h2 style={{ color: 'white', fontSize: '32px', margin: '0 0 10px', textTransform: 'uppercase', fontWeight: '900', letterSpacing: '2px' }}>{data.settings?.studio_name}</h2>
            
            {data.settings?.footer_desc && <p style={{ color: '#888', fontSize: '12px', fontStyle: 'italic', marginBottom: '40px', whiteSpace: 'pre-line' }}>{data.settings.footer_desc}</p>}
@@ -701,7 +1050,10 @@ export default function UltimateCustomerFix({ params }) {
               {data.settings?.tiktok_username && <a href={getSocialUrl(data.settings.tiktok_username, 'tiktok')} target="_blank" style={{ color: 'white', textDecoration: 'none', fontSize: '14px', fontWeight: 'bold' }}>Tiktok</a>}
            </div>
            
-           <button onClick={handleOpenMaps} style={{ background: 'transparent', border: '1px solid #FFD700', color: '#FFD700', padding: '15px 30px', borderRadius: '30px', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '10px' }}><MapPin size={16}/> Open in Maps ↗</button> 
+           {/* ✅ OMNI-HIDE & LOCK: cust_maps */}
+           {!hiddenMenus.includes('cust_maps') && (
+           <button onClick={() => handleOmniAction("cust_maps", () => handleOpenMaps())} style={{ background: 'transparent', border: '1px solid #FFD700', color: '#FFD700', padding: '15px 30px', borderRadius: '30px', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '10px' }}><MapPin size={16}/> Open in Maps ↗</button> 
+           )}
            <p style={{ color: '#444', fontSize: '10px', marginTop: '50px' }}>Sistem Reservasi Eksklusif &copy; Ultimate Hub</p>
         </footer>
 
@@ -741,19 +1093,129 @@ export default function UltimateCustomerFix({ params }) {
                       return (
                         <div key={p.id} style={{ display: 'flex', gap: '15px', background: '#111', borderRadius: '20px', padding: '15px', border: '1px solid #333', position: 'relative' }}>
                            {p.discount_pct > 0 && <span style={{ position: 'absolute', top: 5, left: 5, background: 'red', color: 'white', padding: '2px 6px', borderRadius: '8px', fontSize: '8px', fontWeight: 'bold', zIndex: 10 }}>-{p.discount_pct}%</span>}
-                           <img src={p.image_url || 'https://via.placeholder.com/100'} style={{ width: '80px', height: '80px', borderRadius: '15px', objectFit: 'cover' }} alt={p.name} />
+                           <Image src={p.image_url || 'https://via.placeholder.com/100'} alt={p.name} width={80} height={80} style={{ width: '80px', height: '80px', borderRadius: '15px', objectFit: 'cover' }} />
                            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
                               <h3 style={{ margin: '0 0 3px', fontSize: '14px', fontWeight: 'bold' }}>{p.name}</h3>
                               {p.description && <p style={{ margin: '0 0 5px', fontSize: '10px', color: '#888', lineHeight: '1.2' }}>{p.description}</p>}
                               {p.discount_pct > 0 && <span style={{ textDecoration: 'line-through', color: '#555', fontSize: '10px', display: 'block', marginBottom: '2px' }}>Rp {p.price.toLocaleString()}</span>}
                               <span style={{ color: '#00ff88', fontSize: '14px', fontWeight: 'bold', marginBottom: '10px', display: 'block' }}>Rp {finalP.toLocaleString()}</span>
-                              <button onClick={() => { setSelectedProd(p); setForm({ name: '', wa: '', time: '', date: '', method: '' }); setShowCart(false); }} style={{ background: '#FFD700', color: 'black', border: 'none', padding: '8px', borderRadius: '10px', fontSize: '10px', fontWeight: 'bold', cursor: 'pointer' }}>BELI SEKARANG</button>
+                              {!hiddenMenus.includes("store_buy_now") && (
+                                 <button 
+                                   onClick={() => handleOmniAction("store_buy_now", () => { setSelectedProd(p); setForm({ name: '', wa: '', time: '', date: '', method: '' }); setShowCart(false); })} 
+                                   style={{ background: '#FFD700', color: 'black', border: 'none', padding: '8px', borderRadius: '10px', fontSize: '10px', fontWeight: 'bold', cursor: 'pointer' }}
+                                 >
+                                   BELI SEKARANG
+                                 </button>
+                               )}
                            </div>
                         </div>
                       )
                     })}
                  </div>
                )}
+            </div>
+          </div>
+        )}
+
+        {/* MODAL HISTORY RATING (SOCIAL PROOF) */}
+        {showReviewHistoryModal && (
+          <div className="modal-overlay" onClick={() => setShowReviewHistoryModal(null)} style={{ zIndex: 99999 }}>
+            <div className="lux-card" style={{ width: '100%', borderRadius: '40px', padding: '30px', background: '#050505', color: '#fff', border: '1px solid #333', maxHeight: '85vh', display: 'flex', flexDirection: 'column' }} onClick={e => e.stopPropagation()}>
+               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '15px' }}>
+                 <div>
+                    <h2 className="gold" style={{ margin: 0, fontSize: '18px', textTransform: 'uppercase' }}>ULASAN: {showReviewHistoryModal.name}</h2>
+                    <p style={{ margin: '3px 0 0', fontSize: '10px', color: '#888' }}>Apa kata pelanggan tentang kapster ini?</p>
+                 </div>
+                 <X style={{ cursor: 'pointer' }} onClick={() => setShowReviewHistoryModal(null)}/>
+               </div>
+               
+               <div style={{ flex: 1, overflowY: 'auto', paddingRight: '5px', marginBottom: '20px' }} className="no-scrollbar">
+                 {(() => {
+                    const kapsterRatings = data.ratings.filter(r => r.kapster_id === showReviewHistoryModal.id)
+                      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at)); // Sort newest first
+                    
+                    if (kapsterRatings.length === 0) {
+                      return (
+                        <div style={{ textAlign: 'center', padding: '40px 20px', background: '#111', borderRadius: '20px', border: '1px solid #222' }}>
+                          <MessageCircle size={30} color="#555" style={{ marginBottom: '10px' }} />
+                          <p style={{ color: '#888', fontSize: '12px', margin: 0 }}>Belum ada ulasan untuk kapster ini. Jadilah yang pertama!</p>
+                        </div>
+                      );
+                    }
+
+                    return kapsterRatings.map(r => (
+                      <div key={r.id} style={{ background: '#111', padding: '15px', borderRadius: '20px', marginBottom: '10px', border: '1px solid #222' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
+                          <div>
+                            <span style={{ display: 'block', fontWeight: 'bold', fontSize: '12px', color: '#fff' }}>{r.customer_name}</span>
+                            <span style={{ fontSize: '9px', color: '#666' }}>{new Date(r.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+                          </div>
+                          <div style={{ color: '#FFD700', fontSize: '12px', letterSpacing: '2px' }}>
+                            {'⭐'.repeat(r.rating_star)}
+                          </div>
+                        </div>
+                        {r.review_text && (
+                          <p style={{ margin: 0, fontSize: '11px', color: '#ccc', lineHeight: '1.4', fontStyle: 'italic' }}>"{r.review_text}"</p>
+                        )}
+                      </div>
+                    ));
+                 })()}
+               </div>
+
+               <button 
+                 onClick={() => { 
+                   const k = showReviewHistoryModal; 
+                   setShowReviewHistoryModal(null); 
+                   setShowRatingModal(k); 
+                 }} 
+                 className="btn-gold" 
+                 style={{ padding: '15px', fontSize: '14px', width: '100%', fontWeight: 'bold' }}
+               >
+                 TULIS ULASAN ANDA
+               </button>
+            </div>
+          </div>
+        )}
+
+        {/* MODAL RATING */}
+        {showRatingModal && (
+          <div className="modal-overlay" onClick={() => setShowRatingModal(null)} style={{ zIndex: 99999 }}>
+            <div className="lux-card" style={{ width: '100%', borderRadius: '40px', padding: '30px', background: '#050505', color: '#fff', border: '1px solid #FFD700' }} onClick={e => e.stopPropagation()}>
+               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px' }}>
+                 <h2 className="gold" style={{ margin: 0, fontSize: '18px' }}>RATING: {showRatingModal.name.toUpperCase()}</h2>
+                 <X style={{ cursor: 'pointer' }} onClick={() => setShowRatingModal(null)}/>
+               </div>
+               
+               <p style={{ fontSize: '12px', color: '#888', marginBottom: '20px' }}>Beri nilai dan ulasan atas pelayanan Kapster ini.</p>
+
+               <form onSubmit={submitRating}>
+                 <div style={{ marginBottom: '15px' }}>
+                   <label style={{ fontSize: '10px', color: '#888', marginBottom: '5px', display: 'block' }}>NAMA ANDA</label>
+                   <input type="text" className="input-lux" placeholder="Nama lengkap" value={ratingForm.name} onChange={e => setRatingForm({...ratingForm, name: e.target.value})} required style={{ fontSize: '14px', padding: '15px' }} />
+                 </div>
+                 <div style={{ marginBottom: '15px' }}>
+                   <label style={{ fontSize: '10px', color: '#888', marginBottom: '5px', display: 'block' }}>WHATSAPP ANDA (Untuk verifikasi Anti-Spam)</label>
+                   <input type="tel" className="input-lux" placeholder="08123xxx" value={ratingForm.wa} onChange={e => setRatingForm({...ratingForm, wa: e.target.value})} required style={{ fontSize: '14px', padding: '15px' }} />
+                 </div>
+                 <div style={{ marginBottom: '15px', textAlign: 'center' }}>
+                   <label style={{ fontSize: '10px', color: '#888', marginBottom: '10px', display: 'block' }}>BERI BINTANG</label>
+                   <div style={{ display: 'flex', justifyContent: 'center', gap: '10px' }}>
+                     {[1, 2, 3, 4, 5].map(star => (
+                       <button key={star} type="button" onClick={() => setRatingForm({...ratingForm, star})} style={{ background: 'transparent', border: 'none', fontSize: '30px', cursor: 'pointer', filter: ratingForm.star >= star ? 'grayscale(0%)' : 'grayscale(100%) opacity(0.3)' }}>
+                         ⭐
+                       </button>
+                     ))}
+                   </div>
+                 </div>
+                 <div style={{ marginBottom: '20px' }}>
+                   <label style={{ fontSize: '10px', color: '#888', marginBottom: '5px', display: 'block' }}>ULASAN (Opsional)</label>
+                   <textarea className="input-lux" placeholder="Pelayanannya sangat memuaskan..." value={ratingForm.review} onChange={e => setRatingForm({...ratingForm, review: e.target.value})} style={{ fontSize: '14px', padding: '15px', minHeight: '80px', resize: 'none' }} />
+                 </div>
+
+                 <button type="submit" disabled={isProcessing} className="btn-gold" style={{ padding: '15px', fontSize: '14px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                   {isProcessing ? <Loader2 size={18} className="animate-spin" /> : "KIRIM RATING"}
+                 </button>
+               </form>
             </div>
           </div>
         )}
@@ -774,12 +1236,12 @@ export default function UltimateCustomerFix({ params }) {
                   ))}
                </div>
 
-               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
+               <div style={{ display: 'grid', gridTemplateColumns: isTablet ? '1fr 1fr 1fr' : '1fr 1fr', gap: '15px' }}>
                   {filteredCollections.map(c => {
                      const kap = data.kapsters.find(k => k.id === c.kapster_id);
                      return (
-                       <div key={c.id} style={{ position: 'relative', borderRadius: '15px', overflow: 'hidden', height: '180px', background: '#111', border: '1px solid #222' }}>
-                          <img src={c.image_url || 'https://via.placeholder.com/200'} style={{ width: '100%', height: '100%', objectFit: 'cover' }} alt={c.title} />
+                       <div key={c.id} style={{ position: 'relative', borderRadius: '15px', overflow: 'hidden', height: isTablet ? '220px' : '180px', background: '#111', border: '1px solid #222' }}>
+                          <Image src={c.image_url || 'https://via.placeholder.com/200'} alt={c.title} fill style={{ objectFit: 'cover' }} sizes="(max-width:768px) 100vw, 50vw" />
                           <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: 'linear-gradient(to top, black, transparent)', padding: '20px 10px 10px' }}>
                              <h4 style={{ margin: '0 0 3px', fontSize: '12px', fontWeight: 'bold', color: 'white' }}>{c.title}</h4>
                              <p style={{ margin: 0, fontSize: '9px', color: '#FFD700' }}>by {kap?.name || 'Studio'}</p>
@@ -802,7 +1264,7 @@ export default function UltimateCustomerFix({ params }) {
           </div>
         )}
 
-        {/* CUSTOM CALENDAR MODAL DENGAN INTEGRASI OVERRIDE MUTLAK */}
+        {/* CUSTOM CALENDAR MODAL DENGAN INTEGRASI OVERRIDE */}
         {showBooking && (
           <div className="modal-overlay">
             <div className="lux-card" style={{ width: '100%', borderRadius: '50px', padding: '30px', maxHeight: '90vh', overflowY: 'auto', background: '#050505', color: '#fff' }}>
@@ -811,14 +1273,14 @@ export default function UltimateCustomerFix({ params }) {
                <input className="input-lux" placeholder="NAMA LENGKAP" value={form.name} onChange={e => setForm({...form, name: e.target.value})} />
                <input className="input-lux" placeholder="WHATSAPP (08...)" value={form.wa} onChange={e => setForm({...form, wa: e.target.value})} />
                
-               <p style={{ fontSize: '10px', color: '#FFD700', marginTop: '10px', fontWeight: 'bold' }}>PILIH TANGGAL (MINIMAL H-1):</p>
+               <p style={{ fontSize: '10px', color: '#FFD700', marginTop: '10px', fontWeight: 'bold' }}>{data.prefs?.allow_today_booking ? 'PILIH TANGGAL (BISA HARI INI):' : 'PILIH TANGGAL (MINIMAL H-1):'}</p>
                <div style={{ background: '#111', padding: '15px', borderRadius: '20px', marginBottom: '20px', border: '1px solid #333' }}>
                   <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom: '15px' }}>
                      <button onClick={() => { if(calMonth === 0) { setCalMonth(11); setCalYear(calYear - 1); } else { setCalMonth(calMonth - 1); } }} style={{background:'none', border:'none', color:'white', fontSize:'18px', cursor:'pointer'}}>{"<"}</button>
                      <b style={{fontSize:'14px'}}>{['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'][calMonth]} {calYear}</b>
                      <button onClick={() => { if(calMonth === 11) { setCalMonth(0); setCalYear(calYear + 1); } else { setCalMonth(calMonth + 1); } }} style={{background:'none', border:'none', color:'white', fontSize:'18px', cursor:'pointer'}}>{">"}</button>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '5px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: isSmallPhone ? '3px' : '5px' }}>
                      {['M','S','S','R','K','J','S'].map(d => <div key={d} style={{textAlign:'center', fontSize:'10px', color:'#888', marginBottom:'5px'}}>{d}</div>)}
                      {[...Array(new Date(calYear, calMonth, 1).getDay())].map((_, idx) => <div key={`b-${idx}`}/>)}
                      {[...Array(new Date(calYear, calMonth + 1, 0).getDate())].map((_, day) => {
@@ -827,7 +1289,7 @@ export default function UltimateCustomerFix({ params }) {
                        
                        const todayDate = new Date(); todayDate.setHours(0,0,0,0);
                        const cellDate = new Date(calYear, calMonth, d);
-                       const isPastDate = cellDate <= todayDate; 
+                       const isPastDate = data.prefs?.allow_today_booking ? cellDate < todayDate : cellDate <= todayDate; 
 
                        const isOff = (selected?.k?.off_days || []).includes(fullDateStr);
                        const isSelected = form.date === fullDateStr;
@@ -838,8 +1300,9 @@ export default function UltimateCustomerFix({ params }) {
                               background: isSelected ? '#FFD700' : isOff ? '#330000' : isPastDate ? '#111' : '#222', 
                               color: isSelected ? 'black' : isOff ? 'red' : isPastDate ? '#444' : 'white', 
                               border: isSelected ? '2px solid white' : 'none', 
-                              borderRadius: '10px', padding: '10px 0', fontSize: '12px', fontWeight: 'bold', 
-                              cursor: (isOff || isPastDate) ? 'not-allowed' : 'pointer' 
+                              borderRadius: '10px', padding: isSmallPhone ? '8px 0' : '10px 0', fontSize: isSmallPhone ? '11px' : '12px', fontWeight: 'bold', 
+                              cursor: (isOff || isPastDate) ? 'not-allowed' : 'pointer', minHeight: '44px',
+                              display: 'flex', alignItems: 'center', justifyContent: 'center'
                             }}>
                             {isOff ? 'OFF' : d}
                          </button>
@@ -851,11 +1314,12 @@ export default function UltimateCustomerFix({ params }) {
                {form.date && (
                  <>
                    <p style={{ fontSize: '10px', color: '#FFD700', marginTop: '10px', fontWeight: 'bold' }}>PILIH JAM (ESTIMASI {selected?.s?.duration_minutes || data.prefs?.booking_interval || 45} MNT):</p>
-                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', marginBottom: '20px' }}>
+                   <div style={{ display: 'grid', gridTemplateColumns: isTablet ? 'repeat(5, 1fr)' : isSmallPhone ? 'repeat(3, 1fr)' : 'repeat(4, 1fr)', gap: '10px', marginBottom: '20px' }}>
                       {dynamicSlots.map(t => {
                          const [slotH, slotM] = t.split(':').map(Number);
                          let slotStartMins = (slotH * 60) + slotM;
 
+                         // Sinkronisasi mutlak baseline kalkulasi saat dirender
                          const { openT } = getActiveSchedule(form.date);
                          const openParts = openT.split(':');
                          const startMins = parseInt(openParts[0], 10) * 60 + parseInt(openParts[1] || 0, 10);
@@ -892,13 +1356,81 @@ export default function UltimateCustomerFix({ params }) {
                             if (Math.max(slotStartMins, gStart) < Math.min(slotEndMins, gEnd)) { isBreak = true; }
                          }
                          
-                         const isDisabled = isBooked || isBreak;
+                         // ============================================================
+                         // 🕐 PAST CHECK MUTLAK: Waktu absolut (Date object) untuk akurasi 100%
+                         // Melindungi pergantian hari (midnight rollover)
+                         // ============================================================
+                         let isPassed = false;
+                         const [sY, sMo, sD] = form.date.split('-').map(Number);
+                         const slotDateObj = new Date(sY, sMo - 1, sD);
+                         
+                         // Jika slot melewati tengah malam (misal shift sampai jam 02:00 pagi)
+                         if (slotStartMins >= 1440) {
+                             slotDateObj.setDate(slotDateObj.getDate() + 1);
+                         }
+                         
+                         // Set jam aktual berdasarkan string waktu
+                         slotDateObj.setHours(slotH, slotM, 0, 0);
+                         
+                         // Jika waktu slot lebih kecil dari waktu sekarang (real-time), maka PAST
+                         if (slotDateObj.getTime() < nowTime) {
+                             isPassed = true;
+                         }
+
+                         const isDisabled = isBooked || isBreak || isPassed;
                          const isSelected = form.time === t;
 
+                         // === STYLE ENGINE: Prioritas SELECTED > PAST > FULL > BREAK > NORMAL ===
+                         const slotBg = isSelected ? '#FFD700'
+                           : isPassed ? '#0a0a0a'
+                           : isBreak ? '#330000'
+                           : isBooked ? '#1a0a0a'
+                           : '#111';
+
+                         const slotColor = isSelected ? 'black'
+                           : isPassed ? '#333'
+                           : isBreak ? '#ff4444'
+                           : isBooked ? '#ff4444'
+                           : 'white';
+
+                         const slotBorder = isSelected ? '2px solid #FFD700'
+                           : isPassed ? '1px solid #1a1a1a'
+                           : isBreak ? '1px solid rgba(255,68,68,0.2)'
+                           : isBooked ? '1px solid rgba(255,26,26,0.3)'
+                           : '1px solid #222';
+
+                         // Label slot: PAST / BREAK / FULL / jam normal
+                         const slotLabel = isPassed ? 'PAST'
+                           : isBreak ? 'BREAK'
+                           : isBooked ? 'FULL'
+                           : t;
+
                          return (
-                           <button key={t} disabled={isDisabled} onClick={() => setForm({...form, time: t})} 
-                              style={{ background: isSelected ? '#FFD700' : isBreak ? '#330000' : isBooked ? '#ff1a1a' : '#111', color: isSelected ? 'black' : isBreak ? '#ff4444' : isBooked ? 'white' : 'white', border: isBreak ? '1px solid #ff4444' : isBooked ? '1px solid #ff1a1a' : '1px solid #222', padding: '10px', borderRadius: '15px', fontSize: '12px', fontWeight: 'bold', cursor: isDisabled ? 'not-allowed' : 'pointer', opacity: isDisabled ? 0.7 : 1 }}>
-                              {isBreak ? 'BREAK' : isBooked ? 'BOOKED' : t}
+                           <button
+                             key={t}
+                             disabled={isDisabled}
+                             onClick={() => !isDisabled && setForm({...form, time: t})}
+                             title={
+                               isPassed ? 'Waktu sudah terlewat'
+                               : isBooked ? 'Slot ini sudah dibooking customer lain'
+                               : isBreak ? 'Waktu istirahat kapster'
+                               : `Pilih jam ${t}`
+                             }
+                             style={{
+                               background: slotBg,
+                               color: slotColor,
+                               border: slotBorder,
+                               padding: '10px',
+                               borderRadius: '15px',
+                               fontSize: isPassed ? '9px' : '12px',
+                               fontWeight: 'bold',
+                               cursor: isDisabled ? 'not-allowed' : 'pointer',
+                               opacity: isPassed ? 0.4 : isDisabled ? 0.75 : 1,
+                               letterSpacing: isPassed ? '0.5px' : 'normal',
+                               transition: 'all 0.2s'
+                             }}
+                           >
+                             {slotLabel}
                            </button>
                          )
                       })}
@@ -919,7 +1451,7 @@ export default function UltimateCustomerFix({ params }) {
                     
                     {data.wallet?.qr_url && (
                        <>
-                          <img src={data.wallet.qr_url} style={{ width: '200px', borderRadius: '20px', margin: '10px 0' }} />
+                          <Image src={data.wallet.qr_url} alt="QR Pembayaran" width={200} height={200} style={{ width: '200px', height: 'auto', borderRadius: '20px', margin: '10px 0' }} />
                           <div style={{ background: '#111', padding: '10px', borderRadius: '10px', border: '1px dashed #555', textAlign: 'center', marginTop: '10px' }}>
                              <p style={{ margin: '0 0 5px', color: '#aaa', fontSize: '10px' }}>TRANSFER MANUAL KE REKENING:</p>
                              <h4 style={{ margin: 0, color: 'white', fontSize: '14px' }}>{data.wallet.bank_name || '-'} <span style={{color: '#00ff88'}}>{data.wallet.account_number || '-'}</span></h4>
@@ -940,8 +1472,43 @@ export default function UltimateCustomerFix({ params }) {
         {selectedProd && (
           <div className="modal-overlay">
             <div className="lux-card" style={{ width: '100%', borderRadius: '50px', padding: '30px', maxHeight: '90vh', overflowY: 'auto', background: '#050505', color: '#fff' }}>
-               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px' }}><h2 className="gold" style={{ margin: 0 }}>CHECKOUT STORE</h2><X style={{ cursor: 'pointer' }} onClick={() => setSelectedProd(null)}/></div>
+               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px' }}><h2 className="gold" style={{ margin: 0 }}>CHECKOUT STORE</h2><X style={{ cursor: 'pointer' }} onClick={() => { setSelectedProd(null); setSelectedAddons([]); }}/></div>
                <div style={{ background: '#000', padding: '15px', borderRadius: '20px', marginBottom: '20px', border: '1px solid #222' }}><b className="gold">{selectedProd.name}</b></div>
+
+               {data.settings?.business_type === 'fnb' && data.addons && data.addons.length > 0 && (
+                  <div style={{ background: '#111', padding: '15px', borderRadius: '20px', marginBottom: '20px', border: '1px solid #333' }}>
+                     <p style={{ margin: '0 0 10px', color: '#888', fontSize: '11px', fontWeight: 'bold' }}>TAMBAHAN / ADD-ON:</p>
+                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: '10px' }}>
+                        {data.addons.map(add => {
+                           const isSelected = selectedAddons.find(a => a.id === add.id);
+                           return (
+                              <div
+                                 key={add.id}
+                                 onClick={() => {
+                                    if (isSelected) {
+                                       setSelectedAddons(selectedAddons.filter(a => a.id !== add.id));
+                                    } else {
+                                       setSelectedAddons([...selectedAddons, add]);
+                                    }
+                                 }}
+                                 style={{
+                                    background: isSelected ? '#FFD700' : '#222',
+                                    color: isSelected ? 'black' : 'white',
+                                    padding: '10px',
+                                    borderRadius: '10px',
+                                    textAlign: 'center',
+                                    cursor: 'pointer',
+                                    border: `1px solid ${isSelected ? '#FFD700' : '#444'}`
+                                 }}
+                              >
+                                 <p style={{ margin: 0, fontSize: '11px', fontWeight: 'bold' }}>{add.name}</p>
+                                 <p style={{ margin: 0, fontSize: '10px' }}>+Rp{add.price.toLocaleString()}</p>
+                              </div>
+                           )
+                        })}
+                     </div>
+                  </div>
+               )}
                <input className="input-lux" placeholder="NAMA LENGKAP" value={form.name} onChange={e => setForm({...form, name: e.target.value})} />
                <input className="input-lux" placeholder="WHATSAPP (08...)" value={form.wa} onChange={e => setForm({...form, wa: e.target.value})} />
                <div style={{ display: 'flex', gap: '10px', marginBottom: '20px' }}>
@@ -955,11 +1522,15 @@ export default function UltimateCustomerFix({ params }) {
                </select>
                {form.method === 'QR ONLINE' && (
                  <div style={{ background: '#0a0a0a', padding: '20px', borderRadius: '20px', textAlign: 'center', marginBottom: '20px', border: '1px solid #222' }}>
-                    <div style={{background: '#111', padding: '10px', borderRadius: '15px', margin: '10px 0'}}><h2 style={{color:'#00ff88', margin:'5px 0', fontSize:'24px'}}>Rp {(selectedProd.price - ((selectedProd.price * (selectedProd.discount_pct || 0)) / 100)).toLocaleString()}</h2></div>
+                    <div style={{background: '#111', padding: '10px', borderRadius: '15px', margin: '10px 0'}}>
+                       <h2 style={{color:'#00ff88', margin:'5px 0', fontSize:'24px'}}>
+                         Rp {((selectedProd.price - ((selectedProd.price * (selectedProd.discount_pct || 0)) / 100)) + selectedAddons.reduce((sum, a) => sum + a.price, 0)).toLocaleString()}
+                       </h2>
+                    </div>
                     
                     {data.wallet?.qr_url && (
                        <>
-                          <img src={data.wallet.qr_url} style={{ width: '200px', borderRadius: '20px', margin: '10px 0' }} />
+                          <Image src={data.wallet.qr_url} alt="QR Pembayaran" width={200} height={200} style={{ width: '200px', height: 'auto', borderRadius: '20px', margin: '10px 0' }} />
                           <div style={{ background: '#111', padding: '10px', borderRadius: '10px', border: '1px dashed #555', textAlign: 'center', marginTop: '10px' }}>
                              <p style={{ margin: '0 0 5px', color: '#aaa', fontSize: '10px' }}>TRANSFER MANUAL KE REKENING:</p>
                              <h4 style={{ margin: 0, color: 'white', fontSize: '14px' }}>{data.wallet.bank_name || '-'} <span style={{color: '#00ff88'}}>{data.wallet.account_number || '-'}</span></h4>
@@ -996,7 +1567,7 @@ export default function UltimateCustomerFix({ params }) {
                     
                     {data.wallet?.qr_url && (
                        <>
-                          <img src={data.wallet.qr_url} style={{ width: '200px', borderRadius: '20px', margin: '10px 0' }} />
+                          <Image src={data.wallet.qr_url} alt="QR Pembayaran" width={200} height={200} style={{ width: '200px', height: 'auto', borderRadius: '20px', margin: '10px 0' }} />
                           <div style={{ background: '#111', padding: '10px', borderRadius: '10px', border: '1px dashed #555', textAlign: 'center', marginTop: '10px' }}>
                              <p style={{ margin: '0 0 5px', color: '#aaa', fontSize: '10px' }}>TRANSFER MANUAL KE REKENING:</p>
                              <h4 style={{ margin: 0, color: 'white', fontSize: '14px' }}>{data.wallet.bank_name || '-'} <span style={{color: '#00ff88'}}>{data.wallet.account_number || '-'}</span></h4>

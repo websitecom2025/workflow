@@ -25,3 +25,45 @@ body {
     text-wrap: balance;
   }
 }
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: white !important;
+    color: black !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+  }
+  .print-only {
+    display: block !important;
+    width: 58mm !important;
+    font-family: 'Courier New', Courier, monospace !important;
+    font-size: 11px !important;
+    color: black !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+  }
+  .print-logo {
+    width: 40mm !important;
+    max-width: 150px !important;
+    margin: 0 auto 5px !important;
+    display: block !important;
+    filter: grayscale(100%) contrast(150%) !important;
+  }
+  .print-header {
+    text-align: center;
+    margin-bottom: 8px;
+  }
+  .print-divider {
+    border-top: 1px dashed black;
+    margin: 8px 0;
+  }
+  .print-item {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+}

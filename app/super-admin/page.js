@@ -1,16 +1,33 @@
 "use client";
 import { useState, useEffect } from 'react';
-import { supabase } from '../../lib/supabase';
-import { Shield, Activity, Lock, Unlock, Eye, RefreshCw, X, AlertTriangle, PlayCircle, Database, Key, Loader2, UploadCloud, FileJson, QrCode } from 'lucide-react';
+import { supabase } from '../../lib/supabase'; // Masih dipakai untuk audit member & keys
+import { Shield, Activity, Lock, Unlock, Eye, EyeOff, RefreshCw, X, AlertTriangle, PlayCircle, Database, Key, Loader2, UploadCloud, FileJson, QrCode, Search } from 'lucide-react';
 
 const gColor = '#00ff88'; 
 const bgDark = '#050505';
 const cardBg = '#111111';
-const AVAILABLE_MENUS = ['settings', 'finance', 'membership', 'personnel', 'academy', 'collections', 'service', 'product', 'wallet'];
-// FITUR BARU: Rute Halaman yang bisa digembok total
-const AVAILABLE_ROUTES = ['customer', 'admin', 'cashier', 'finance'];
+const AVAILABLE_MENUS = [
+  'settings', 'finance', 'payroll', 'crm', 'membership', 'personnel', 'academy', 'collections', 'service', 'product', 'gudang', 'audit', 'wallet',
+  'cust_store', 'cust_academy', 'cust_booking', 'cust_maps', 'cust_music', 'cust_language',
+  'pos_payment', 'pos_history', 'pos_modal_awal', 'pos_petty_cash', 'pos_expense', 'pos_member', 'pos_checkout', 'pos_end_shift',
+  'hr_off_day', 'hr_kasbon', 'hr_payroll', 'hr_attendance', 'fin_export', 'fin_delete', 'fin_delete_ops', 'fin_entry_ops', 'fin_reset_period', 'inv_stock', 'inv_audit', 'pref_ui', 'admin_branch', 'admin_save',
+  'kapster_home', 'kapster_profile', 'kapster_attendance_in', 'kapster_attendance_out', 'store_buy_now'
+];
+// FITUR BARU: Rute Halaman yang bisa digembok total / di-hide
+const AVAILABLE_ROUTES = ['customer', 'admin', 'cashier', 'finance', 'kapster', 'membership'];
 
-const safeArray = (val) => { if (!val) return []; if (typeof val === 'string') { try { return JSON.parse(val); } catch(e) { return []; } } return Array.isArray(val) ? val : []; };
+const safeArray = (arr) => {
+   if (Array.isArray(arr)) return arr;
+   if (typeof arr === 'string') {
+      try {
+         const parsed = JSON.parse(arr);
+         return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+         return [];
+      }
+   }
+   return [];
+};
 
 export default function EnterpriseSuperAdmin() {
   const [isGodMode, setIsGodMode] = useState(false);
@@ -46,14 +63,34 @@ export default function EnterpriseSuperAdmin() {
     }
   };
 
+  // ============================================================
+  // 🔐 HELPER: Call API Route dengan service_role bypass RLS
+  // Token = godPin yang sudah divalidasi saat login
+  // ============================================================
+  const callSuperAdminAPI = async (method, body = null) => {
+    const actualPin = process.env.NEXT_PUBLIC_SUPER_ADMIN_PIN || 'CEO10M$';
+    const res = await fetch('/api/super-admin', {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        'x-super-admin-token': actualPin, // Kirim PIN sebagai auth token ke server
+      },
+      body: body ? JSON.stringify(body) : null,
+    });
+    const json = await res.json();
+    if (!res.ok || json.error) {
+      throw new Error(json.error || `HTTP ${res.status}`);
+    }
+    return json;
+  };
+
   const fetchTenants = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.from('platform_tenants').select('*').order('created_at', { ascending: false }).limit(100);
-      if (error) throw error;
-      setTenants(data || []);
+      const json = await callSuperAdminAPI('GET');
+      setTenants(json.data || []);
     } catch (err) {
-      showToast("Gagal memuat database: " + err.message, "error");
+      showToast('Gagal memuat database: ' + err.message, 'error');
     } finally {
       setLoading(false);
     }
@@ -61,26 +98,41 @@ export default function EnterpriseSuperAdmin() {
 
   const handleSaveConfig = async () => {
     const slugRegex = /^[a-z0-9-]+$/;
-    if (!slugRegex.test(configModal.business_slug)) return showToast("SLUG TIDAK VALID!", "error");
+    if (!slugRegex.test(configModal.business_slug)) return showToast('SLUG TIDAK VALID!', 'error');
 
     setIsSaving(true);
     try {
-      const { id, created_at, ...updatePayload } = configModal;
-      updatePayload.locked_menus = safeArray(updatePayload.locked_menus);
-      updatePayload.locked_routes = safeArray(updatePayload.locked_routes);
+      // BULLETPROOF PAYLOAD: Hanya kirim kolom yang DIKETAHUI ada di tabel database
+      const payload = {
+        business_slug: configModal.business_slug,
+        owner_name: configModal.owner_name || '',
+        phone_number: configModal.phone_number || '',
+        status: configModal.status || 'ACTIVE',
+        suspend_message: configModal.suspend_message || '',
+        locked_menus: safeArray(configModal.locked_menus),
+        hidden_menus: safeArray(configModal.hidden_menus),
+        locked_routes: safeArray(configModal.locked_routes),
+        menu_unlock_pin: configModal.menu_unlock_pin || '7777',
+        animation_url: configModal.animation_url || '',
+        billing_qr_url: configModal.billing_qr_url || '',
+      };
 
-      if (id) {
-         await supabase.from('platform_tenants').update(updatePayload).eq('id', id);
+      if (configModal.id) {
+        // ✅ UPDATE VIA SECURE API ROUTE — Bypass RLS mutlak
+        const result = await callSuperAdminAPI('PUT', { id: configModal.id, payload });
+        console.log('[OMNI-LOCK VERIFY] locked_menus saved:', result.data?.locked_menus);
+        console.log('[OMNI-LOCK VERIFY] hidden_menus saved:', result.data?.hidden_menus);
+        console.log('[OMNI-LOCK VERIFY] locked_routes saved:', result.data?.locked_routes);
       } else {
-         const { data: existing } = await supabase.from('platform_tenants').select('id').eq('business_slug', updatePayload.business_slug).maybeSingle();
-         if (existing) throw new Error("SLUG SUDAH DIGUNAKAN.");
-         await supabase.from('platform_tenants').insert([updatePayload]);
+        // ✅ INSERT VIA SECURE API ROUTE — Bypass RLS mutlak
+        await callSuperAdminAPI('POST', { payload });
       }
-      showToast("PROTOKOL TERSIMPAN MUTLAK.", "success");
+
+      showToast('✅ PROTOKOL TERSIMPAN MUTLAK — RLS BYPASSED.', 'success');
       setConfigModal(null);
       fetchTenants();
     } catch (err) {
-      showToast("GAGAL MENYIMPAN: " + err.message, "error");
+      showToast('GAGAL MENYIMPAN: ' + err.message, 'error');
     } finally {
       setIsSaving(false);
     }
@@ -143,6 +195,12 @@ export default function EnterpriseSuperAdmin() {
      let currentLocked = safeArray(configModal.locked_menus);
      if (currentLocked.includes(menuName)) { setConfigModal({...configModal, locked_menus: currentLocked.filter(m => m !== menuName)}); } 
      else { setConfigModal({...configModal, locked_menus: [...currentLocked, menuName]}); }
+  };
+
+  const toggleMenuHide = (menuName) => {
+     let currentHidden = safeArray(configModal.hidden_menus);
+     if (currentHidden.includes(menuName)) { setConfigModal({...configModal, hidden_menus: currentHidden.filter(m => m !== menuName)}); } 
+     else { setConfigModal({...configModal, hidden_menus: [...currentHidden, menuName]}); }
   };
 
   // FITUR BARU: ROUTE LOCKDOWN
@@ -215,7 +273,7 @@ export default function EnterpriseSuperAdmin() {
       <div className="table-container">
          <div className="table-header-row">
             <h2 style={{ color: 'white', margin: 0, fontSize: '18px' }}><Database size={18} style={{verticalAlign:'middle', marginRight:'8px'}}/> DAFTAR STUDIO PARTNER</h2>
-            <button onClick={() => setConfigModal({ business_slug: '', owner_name: '', phone_number: '', status: 'ACTIVE', suspend_message: 'Masa aktif Anda telah habis. Harap lakukan pembayaran.', locked_menus: [], locked_routes: [], menu_unlock_pin: '7777', animation_url: '', billing_qr_url: '' })} className="god-btn" style={{width:'auto', padding:'10px 20px', borderRadius:'8px', fontSize:'12px'}}>+ REGISTRASI TENANT BARU</button>
+            <button onClick={() => setConfigModal({ business_slug: '', owner_name: '', phone_number: '', status: 'ACTIVE', suspend_message: 'Masa aktif Anda telah habis. Harap lakukan pembayaran.', locked_menus: [], hidden_menus: [], locked_routes: [], menu_unlock_pin: '7777', animation_url: '', billing_qr_url: '' })} className="god-btn" style={{width:'auto', padding:'10px 20px', borderRadius:'8px', fontSize:'12px'}}>+ REGISTRASI TENANT BARU</button>
          </div>
 
          <div style={{overflowX: 'auto'}}>
@@ -286,11 +344,18 @@ export default function EnterpriseSuperAdmin() {
               )}
 
               <div className="menu-lock-box">
-                 <p style={{fontSize:'12px', color:gColor, margin:'0 0 5px', fontWeight:'bold'}}><Lock size={14}/> MENU LOCKDOWN DI DALAM ADMIN HUB</p>
+                 <p style={{fontSize:'12px', color:gColor, margin:'0 0 5px', fontWeight:'bold'}}><Lock size={14}/> OMNI-LOCK & HIDE ENGINE (ALL BUTTONS)</p>
                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom:'15px', marginTop:'10px' }}>
                     {AVAILABLE_MENUS.map(menu => {
-                       const isLockedMenu = (safeArray(configModal.locked_menus)).includes(menu);
-                       return (<button key={menu} onClick={() => toggleMenuLock(menu)} className={`menu-lock-btn ${isLockedMenu ? 'locked' : ''}`}><span style={{textTransform:'uppercase'}}>{menu}</span>{isLockedMenu ? <Lock size={12}/> : <Unlock size={12} color="#444"/>}</button>)
+                       const isLocked = safeArray(configModal.locked_menus).includes(menu);
+                       const isHidden = safeArray(configModal.hidden_menus).includes(menu);
+                       return (
+                         <div key={menu} style={{ display: 'flex', gap: '5px', alignItems: 'center' }}>
+                           <div style={{ flex: 1, padding: '10px', background: '#111', borderRadius: '8px', fontSize: '10px', fontWeight: 'bold', textTransform: 'uppercase', color: 'white', border: '1px solid #333' }}>{menu.replace('cust_', 'CUST: ')}</div>
+                           <button onClick={() => toggleMenuLock(menu)} style={{ padding: '8px', borderRadius: '8px', cursor: 'pointer', background: isLocked ? '#330000' : '#222', color: isLocked ? '#ff4444' : '#888', border: `1px solid ${isLocked ? '#ff4444' : '#333'}` }}>{isLocked ? <Lock size={14}/> : <Unlock size={14}/>}</button>
+                           <button onClick={() => toggleMenuHide(menu)} style={{ padding: '8px', borderRadius: '8px', cursor: 'pointer', background: isHidden ? '#333300' : '#222', color: isHidden ? '#FFD700' : '#888', border: `1px solid ${isHidden ? '#FFD700' : '#333'}` }}>{isHidden ? <EyeOff size={14}/> : <Eye size={14}/>}</button>
+                         </div>
+                       );
                     })}
                  </div>
                  <p style={{fontSize:'10px', color:gColor, margin:'0 0 5px', fontWeight:'bold'}}>PIN BUKA GEMBOK MENU (Untuk Partner CEO)</p>

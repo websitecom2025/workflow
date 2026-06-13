@@ -1,0 +1,59 @@
+Created At: 2026-05-21T05:19:01Z
+Completed At: 2026-05-21T05:19:01Z
+File Path: `file:///c:/Users/user/barbershop-me/app/%5Bslug%5D/cashier/page.js`
+Total Lines: 3897
+Total Bytes: 301426
+Showing lines 3201 to 3897
+The following code has been modified to include a line number before every line, in the format: <line_number>: <original_line>. Please note that any changes targeting the original code should remove the line number, colon, and leading space.
+3201:                                     placeholder="Input nama karyawan..." 
+3202:                                     style={{ width: '100%', padding: '12px', background: '#000', border: '1px solid #333', color: 'white', borderRadius: '10px', outline: 'none', fontSize: '14px' }} 
+3203:                                  />
+3204:                               </div>
+3205:                            )}
+3206: 
+3207:                            {/* 2. Metode */}
+3208:                            <label style={{ display: 'block', fontSize: '11px', color: '#aaa', fontWeight: 'bold', marginBottom: '8px' }}>METODE TRANSAKSI</label>
+3209:                            <div style={{ display: 'flex', gap: '10px', marginBottom: '15px' }}>
+3210:                               <button 
+3211:                                  type="button" 
+3212:                                  onClick={() => setTukarUangForm({...tukarUangForm, method: 'TRANSFER'})} 
+3213:                                  style={{ flex: 1, padding: '12px', borderRadius: '10px', border: '1px solid #ff4400', background: tukarUangForm.method === 'TRANSFER' ? 'rgba(255,68,0,0.2)' : 'transparent', color: tukarUangForm.method === 'TRANSFER' ? '#ff4400' : '#888', fontWeight: 'bold', cursor: 'pointer', fontSize: '13px' }}
+3214:                               >
+3215:                                  📲 TRANSFER MASUK
+3216:                               </button>
+3217:                               <button 
+3218:                                  type="button" 
+3219:                                  onClick={()
+<truncated 45282 bytes>
+ght: 800,
+3796:                            color: '#FFD700', flexShrink: 0,
+3797:                         }}>1</div>
+3798:                         <div style={{ color: '#ccc', fontSize: 12, lineHeight: 1.4 }}>
+3799:                            Tap tombol{' '}
+3800:                            <span className="pwa-share-icon" style={{
+3801:                               display: 'inline-flex', alignItems: 'center',
+3802:                               background: 'rgba(0,122,255,0.2)',
+3803:                               border: '1px solid rgba(0,122,255,0.5)',
+3804:                               borderRadius: 6, padding: '1px 7px',
+3805:                               fontSize: 14, color: '#4da6ff', fontWeight: 600,
+3806:                               verticalAlign: 'middle',
+3807:                            }}>⎙</span>{' '}
+3808:                            <strong style={{ color: '#fff' }}>Share</strong> di Safari
+3809:                         </div>
+3810:                      </div>
+3811:                      {/* Step 2 */}
+3812:                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+3813:                         <div style={{
+3814:                            width: 24, height: 24, background: 'rgba(255,215,0,0.15)',
+3815:                            borderRadius: 8, display: 'flex', alignItems: 'center',
+3816:                            justifyContent: 'center', fontSize: 12, fontWeight: 800,
+3817:                            color: '#FFD700', flexShrink: 0,
+3818:                         }}>2</div>
+3819:                         <div style={{ color: '#ccc', fontSize: 12, lineHeight: 1.4 }}>
+3820:                            Pilih{' '}
+3821:                            <strong style={{ color: '#FFD700' }}>&quot;Add to Home Screen&quot;</strong>
+3822:                         </div>
+3823:  
+<truncated 4134 bytes>
+
+NOTE: The output was truncated because it was too long. Use a more targeted query or a smaller range to get the information you need.
