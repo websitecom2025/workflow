@@ -4,6 +4,9 @@ import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { supabase } from "../../../lib/supabase"; 
 import { getTerms, formatCurrency, isFeatureActive } from "../../../utils/terminology";
 import FnbDiscountManager from "./FnbDiscountManager";
+import AdminHotelPage from "../admin-hotel/page";
+import AdminGadgetPage from "../admin-gadget/page";
+import AdminVapePage from "../admin-vape/page";
 import {
   Save,
   Camera,
@@ -1956,6 +1959,14 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
         </div>
       </div>
     );
+  if (data.settings?.business_type === 'hotel') {
+    return <AdminHotelPage params={params} settings={data.settings} />;
+  }
+  if (data.settings?.business_type === 'gadget') {
+    return <AdminGadgetPage params={params} settings={data.settings} />;
+  }
+  if (data.settings?.business_type === 'vape') {
+    return <AdminVapePage params={params} settings={data.settings} />;
   }
 
   return (

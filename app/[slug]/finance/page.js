@@ -708,12 +708,12 @@ export default function EnterpriseFounderHub({ params }) {
                   <p style={{ margin: '0 0 12px', color: '#888', fontSize: '12px', fontWeight: 'bold', textTransform:'uppercase', letterSpacing: '1px' }}>Total Pendapatan Kotor</p>
                   <h2 style={{ margin: 0, color: 'white', fontSize: '36px', fontWeight: '900' }}>Rp {stats.totalGross.toLocaleString()}</h2>
                </div>
-               {hqSettings?.business_type === 'fnb' && (
-                  <div style={{ background: cBg, padding: '35px', borderRadius: '30px', border: '1px solid rgba(255, 68, 68, 0.25)', boxShadow: '0 10px 30px rgba(255, 68, 68, 0.05)' }}>
-                     <p style={{ margin: '0 0 12px', color: '#ff4444', fontSize: '12px', fontWeight: 'bold', textTransform:'uppercase', letterSpacing: '1px' }}>🏷️ Total Diskon Diberikan</p>
-                     <h2 style={{ margin: 0, color: '#ff4444', fontSize: '36px', fontWeight: '900' }}>Rp {stats.totalPromosGiven.toLocaleString()}</h2>
-                  </div>
-               )}
+               {['fnb', 'gadget', 'vape'].includes(hqSettings?.business_type || '') && (
+                   <div style={{ background: cBg, padding: '35px', borderRadius: '30px', border: '1px solid rgba(255, 68, 68, 0.25)', boxShadow: '0 10px 30px rgba(255, 68, 68, 0.05)' }}>
+                      <p style={{ margin: '0 0 12px', color: '#ff4444', fontSize: '12px', fontWeight: 'bold', textTransform:'uppercase', letterSpacing: '1px' }}>🏷️ Total Diskon Diberikan</p>
+                      <h2 style={{ margin: 0, color: '#ff4444', fontSize: '36px', fontWeight: '900' }}>Rp {stats.totalPromosGiven.toLocaleString()}</h2>
+                   </div>
+                )}
                <div style={{ background: cBg, padding: '35px', borderRadius: '30px', border: '1px solid #222' }}>
                   <p style={{ margin: '0 0 12px', color: '#888', fontSize: '12px', fontWeight: 'bold', textTransform:'uppercase', letterSpacing: '1px' }}>ATP (Avg Transaction Price)</p>
                   <h2 style={{ margin: 0, color: 'white', fontSize: '36px', fontWeight: '900' }}>Rp {Math.round(atp).toLocaleString()}</h2>
@@ -766,7 +766,7 @@ export default function EnterpriseFounderHub({ params }) {
                     </div>
                 </div>
 
-                {hqSettings?.business_type === 'fnb' && (
+                {['fnb', 'gadget', 'vape'].includes(hqSettings?.business_type || '') && (
                      <div style={{ flex: 1, minWidth: '300px', background: cBg, padding: '30px', borderRadius: '30px', border: '1px solid #222' }}>
                          <p style={{ margin: '0 0 20px', color: '#ff9900', fontSize: '14px', fontWeight: '900', textTransform:'uppercase' }}>🔥 Popular Promotions</p>
                          <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>

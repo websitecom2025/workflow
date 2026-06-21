@@ -7,7 +7,10 @@ export const INDUSTRY_TYPES = [
   { id: 'retail', label: 'Retail / Minimarket / Thrift' },
   { id: 'fnb', label: 'Coffee Shop / F&B' },
   { id: 'rental', label: 'Rental Business (Car/Studio)' },
-  { id: 'cleaning', label: 'Laundry / Shoe Cleaning' }
+  { id: 'cleaning', label: 'Laundry / Shoe Cleaning' },
+  { id: 'hotel', label: 'Hotel Global / Hospitality' },
+  { id: 'gadget', label: 'Gadget Store (HP & Laptop)' },
+  { id: 'vape', label: 'Vape Shop & Liquid Lounge' }
 ];
 
 export const CURRENCIES = [
@@ -27,7 +30,10 @@ const DICTIONARY = {
   retail: { STAFF_TITLE: 'Kasir / SPG', SERVICE_TITLE: 'Jasa Tambahan', SEAT_TITLE: 'Rak / Etalase', PRODUCT_TITLE: 'Barang Retail', APPOINTMENT: 'Pre-Order', HAS_APPOINTMENT: false },
   fnb: { STAFF_TITLE: 'Barista / Waiter', SERVICE_TITLE: 'Layanan Ekstra', SEAT_TITLE: 'Nomor Meja', PRODUCT_TITLE: 'Menu / Makanan', APPOINTMENT: 'Reservasi Meja', HAS_APPOINTMENT: false },
   rental: { STAFF_TITLE: 'Admin / Supir', SERVICE_TITLE: 'Paket Sewa', SEAT_TITLE: 'Unit / Armada', PRODUCT_TITLE: 'Aksesoris Sewa', APPOINTMENT: 'Jadwal Sewa', HAS_APPOINTMENT: true },
-  cleaning: { STAFF_TITLE: 'Teknisi Cuci', SERVICE_TITLE: 'Paket Cuci', SEAT_TITLE: 'Rak / Loker', PRODUCT_TITLE: 'Parfum / Cleaner', APPOINTMENT: 'Jadwal Pengambilan', HAS_APPOINTMENT: false }
+  cleaning: { STAFF_TITLE: 'Teknisi Cuci', SERVICE_TITLE: 'Paket Cuci', SEAT_TITLE: 'Rak / Loker', PRODUCT_TITLE: 'Parfum / Cleaner', APPOINTMENT: 'Jadwal Pengambilan', HAS_APPOINTMENT: false },
+  hotel: { STAFF_TITLE: 'Housekeeper / Staf', SERVICE_TITLE: 'Paket Inap / Layanan', SEAT_TITLE: 'Nomor Kamar', PRODUCT_TITLE: 'Fasilitas Ekstra', APPOINTMENT: 'Booking Kamar', HAS_APPOINTMENT: true },
+  gadget: { STAFF_TITLE: 'Teknisi / Kasir', SERVICE_TITLE: 'Servis / Jasa', SEAT_TITLE: 'Rak / Meja', PRODUCT_TITLE: 'Gadget (IMEI)', APPOINTMENT: 'Antrean Servis', HAS_APPOINTMENT: true },
+  vape: { STAFF_TITLE: 'Vaporista', SERVICE_TITLE: 'Recoil / Jasa', SEAT_TITLE: 'Vapor Bar', PRODUCT_TITLE: 'Liquid & Coils', APPOINTMENT: 'Rewick Slot', HAS_APPOINTMENT: true }
 };
 
 export const getTerms = (businessType = 'barbershop') => {
@@ -195,6 +201,54 @@ export const ANALYTICS_DICT = {
       { id: 'client_retention', label: 'Client Retention Rate (%)', tooltip: '% klien yang melanjutkan ke sesi berikutnya' },
       { id: 'proposal_conversion', label: 'Conversion Rate (%)', tooltip: '% booking dari total inquiry yang masuk' },
       { id: 'avg_engagement_value', label: 'Avg Engagement Value', tooltip: 'Total revenue ÷ jumlah klien unik' }
+    ]
+  },
+  vape: {
+    CAT_1: { key: 'LIQUID', label: 'Liquid (Saltnic/Freebase)', icon: '💨', color: '#FFD700' },
+    CAT_2: { key: 'DEVICE', label: 'Device (Mod/Pod/AIO)', icon: '🔌', color: '#00ff88' },
+    CAT_3: { key: 'RECOIL', label: 'Recoil & Jasa Vaporista', icon: '🛠️', color: '#ff8800' },
+    CAT_4: { key: 'ACC',    label: 'Aksesoris (Coil/Cotton/Battery)', icon: '🔋', color: '#00aaff' },
+    PRIMARY_METRIC: 'Liquid Terlaris',
+    SEAT_LABEL: 'Vapor Bar',
+    STAFF_METRIC: 'Jasa per Vaporista/Hari',
+    COGS_LABEL: 'HPP Liquid & Device',
+    UNIQUE_KPI: [
+      { id: 'tasting_bar_match', label: 'Tasting Log Match Rate (%)', tooltip: 'Rasio kesesuaian profil rasa liquid di tasting bar' },
+      { id: 'recoil_volume', label: 'Volume Recoil/Hari', tooltip: 'Rata-rata pengerjaan recoil/rewick per hari' },
+      { id: 'commission_payout', label: 'Total Komisi Vaporista', tooltip: 'Total komisi 40% terbayarkan ke Vaporista' },
+      { id: 'avg_vape_ticket', label: 'Avg Vape Ticket Value', tooltip: 'Rata-rata transaksi per customer' }
+    ]
+  },
+  gadget: {
+    CAT_1: { key: 'GADGET', label: 'Unit Gadget (IMEI)', icon: '📱', color: '#FFD700' },
+    CAT_2: { key: 'REPAIR', label: 'Jasa Servis & Part', icon: '🔧', color: '#00ff88' },
+    CAT_3: { key: 'TRADEIN', label: 'Tukar Tambah (Trade-In)', icon: '♻️', color: '#ff8800' },
+    CAT_4: { key: 'ACC',    label: 'Aksesoris & Gadget Care', icon: '🎧', color: '#00aaff' },
+    PRIMARY_METRIC: 'Gadget Terlaris',
+    SEAT_LABEL: 'Rak/Counter',
+    STAFF_METRIC: 'Servis per Teknisi/Hari',
+    COGS_LABEL: 'HPP Unit Gadget',
+    UNIQUE_KPI: [
+      { id: 'imei_in_stock', label: 'IMEI Ready Stock', tooltip: 'Jumlah unit serial number aktif yang siap dijual' },
+      { id: 'repair_completion', label: 'Repair Resolution Rate (%)', tooltip: '% servis selesai tepat waktu' },
+      { id: 'tradein_value', label: 'Volume Tukar Tambah', tooltip: 'Total nilai transaksi trade-in' },
+      { id: 'avg_gadget_ticket', label: 'Avg Ticket Value', tooltip: 'Rata-rata nilai per transaksi penjualan unit/servis' }
+    ]
+  },
+  hotel: {
+    CAT_1: { key: 'ROOM',   label: 'Kamar (Room Booking)', icon: '🏨', color: '#FFD700' },
+    CAT_2: { key: 'FOOD',   label: 'Food & Room Service', icon: '🍳', color: '#ff4444' },
+    CAT_3: { key: 'EXTRA',  label: 'Extra Bed & Breakfast', icon: '🛏️', color: '#ff8800' },
+    CAT_4: { key: 'EVENT',  label: 'Meeting Room / Event', icon: '🤝', color: '#00aaff' },
+    PRIMARY_METRIC: 'Kamar Terpopuler',
+    SEAT_LABEL: 'Nomor Kamar',
+    STAFF_METRIC: 'SOP Inspect per Housekeeper/Hari',
+    COGS_LABEL: 'Cost Operational Kamar',
+    UNIQUE_KPI: [
+      { id: 'room_occupancy', label: 'Occupancy Rate (%)', tooltip: 'Persentase kamar terisi ÷ total kamar tersedia × 100%' },
+      { id: 'adr_kpi', label: 'Average Daily Rate (ADR)', tooltip: 'Rata-rata pendapatan per kamar terisi' },
+      { id: 'revpar_kpi', label: 'Revenue per Available Room (RevPAR)', tooltip: 'ADR × Occupancy Rate' },
+      { id: 'cleaning_turnaround', label: 'Avg Cleaning Time (Menit)', tooltip: 'Rata-rata waktu pembersihan kamar dari kotor ke siap huni' }
     ]
   }
 };
@@ -386,6 +440,79 @@ export const getAnalyticsTerms = (businessType = 'barbershop') => {
       kpi4_label: 'Avg Engagement Value',
       kpi4_icon: '🎯',
       kpi4_formula: (gross, trx, unique, days, mix) => `Rp ${trx > 0 ? Math.round(gross / trx).toLocaleString() : 0}`,
+    },
+    hotel: {
+      kpi1_label: 'Occupancy Rate (%)',
+      kpi1_icon: '🏨',
+      kpi1_formula: (gross, trx, unique, days, mix) => {
+        const occ = unique?.roomOccupancy || 0;
+        return `${occ.toFixed(1)}%`;
+      },
+      kpi2_label: 'Average Daily Rate (ADR)',
+      kpi2_icon: '🛏️',
+      kpi2_formula: (gross, trx, unique, days, mix) => {
+        const adr = unique?.adrValue || (trx > 0 ? Math.round(gross / trx) : 0);
+        return `Rp ${adr.toLocaleString()}`;
+      },
+      kpi3_label: 'RevPAR',
+      kpi3_icon: '📈',
+      kpi3_formula: (gross, trx, unique, days, mix) => {
+        const revpar = unique?.revparValue || (days > 0 ? Math.round(gross / (unique?.totalRooms || 10)) : 0);
+        return `Rp ${revpar.toLocaleString()}`;
+      },
+      kpi4_label: 'Cleaning Turnaround',
+      kpi4_icon: '🧹',
+      kpi4_formula: (gross, trx, unique, days, mix) => {
+        return `${unique?.avgCleaningMinutes || 45} menit`;
+      },
+    },
+    gadget: {
+      kpi1_label: 'IMEI Ready Stock',
+      kpi1_icon: '📱',
+      kpi1_formula: (gross, trx, unique, days, mix) => {
+        return `${unique?.imeiReady || 0} unit`;
+      },
+      kpi2_label: 'Repair Resolution Rate',
+      kpi2_icon: '🔧',
+      kpi2_formula: (gross, trx, unique, days, mix) => {
+        return `${unique?.repairResolution || 100}%`;
+      },
+      kpi3_label: 'Volume Tukar Tambah',
+      kpi3_icon: '♻️',
+      kpi3_formula: (gross, trx, unique, days, mix) => {
+        const val = unique?.tradeInVolume || 0;
+        return `Rp ${val.toLocaleString()}`;
+      },
+      kpi4_label: 'Avg Ticket Value',
+      kpi4_icon: '💰',
+      kpi4_formula: (gross, trx, unique, days, mix) => {
+        const val = trx > 0 ? Math.round(gross / trx) : 0;
+        return `Rp ${val.toLocaleString()}`;
+      },
+    },
+    vape: {
+      kpi1_label: 'Tasting Log Match',
+      kpi1_icon: '💨',
+      kpi1_formula: (gross, trx, unique, days, mix) => {
+        return `${unique?.tastingMatch || 92}%`;
+      },
+      kpi2_label: 'Volume Recoil/Hari',
+      kpi2_icon: '🛠️',
+      kpi2_formula: (gross, trx, unique, days, mix) => {
+        return `${days > 0 ? Math.round((unique?.recoilCount || 0) / days) : 0} coil`;
+      },
+      kpi3_label: 'Komisi Vaporista',
+      kpi3_icon: '💸',
+      kpi3_formula: (gross, trx, unique, days, mix) => {
+        const comm = unique?.vaporistaCommission || 0;
+        return `Rp ${comm.toLocaleString()}`;
+      },
+      kpi4_label: 'Avg Vape Ticket Value',
+      kpi4_icon: '💰',
+      kpi4_formula: (gross, trx, unique, days, mix) => {
+        const val = trx > 0 ? Math.round(gross / trx) : 0;
+        return `Rp ${val.toLocaleString()}`;
+      },
     },
   };
 

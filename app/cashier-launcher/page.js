@@ -51,9 +51,16 @@ export default function CashierLauncher() {
             .eq("business_slug", cleanSlug)
             .maybeSingle();
 
-          const targetPath = data?.business_type === "fnb"
-            ? `/${cleanSlug}/cashier-fnb`
-            : `/${cleanSlug}/cashier`;
+          let targetPath = `/${cleanSlug}/cashier`;
+          if (data?.business_type === "fnb") {
+            targetPath = `/${cleanSlug}/cashier-fnb`;
+          } else if (data?.business_type === "hotel") {
+            targetPath = `/${cleanSlug}/cashier-hotel`;
+          } else if (data?.business_type === "gadget") {
+            targetPath = `/${cleanSlug}/cashier-gadget`;
+          } else if (data?.business_type === "vape") {
+            targetPath = `/${cleanSlug}/cashier-vape`;
+          }
 
           localStorage.setItem("flowra_cashier_pwa_path", targetPath);
           window.location.replace(targetPath);
@@ -86,9 +93,16 @@ export default function CashierLauncher() {
         .eq("business_slug", slug)
         .maybeSingle();
 
-      const targetPath = data?.business_type === "fnb"
-        ? `/${slug}/cashier-fnb`
-        : `/${slug}/cashier`;
+      let targetPath = `/${slug}/cashier`;
+      if (data?.business_type === "fnb") {
+        targetPath = `/${slug}/cashier-fnb`;
+      } else if (data?.business_type === "hotel") {
+        targetPath = `/${slug}/cashier-hotel`;
+      } else if (data?.business_type === "gadget") {
+        targetPath = `/${slug}/cashier-gadget`;
+      } else if (data?.business_type === "vape") {
+        targetPath = `/${slug}/cashier-vape`;
+      }
 
       localStorage.setItem("flowra_cashier_pwa_path", targetPath);
       window.location.replace(targetPath);

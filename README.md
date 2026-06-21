@@ -124,4 +124,11 @@ Mulai sekarang, jalankan semua instruksi saya berdasarkan aturan ini.
 Jangan pernah keluar dari aturan ini.
 
 
+C:\Program Files\Git\cmd\git.exe
+C:\projec\nodejs\node.exe
+C:\projec\nodejs\npm
+C:\projec\nodejs\npm.cmd
+
+
+
 ,Gunakan PROMPT MASTER MODE. Jangan melanggar aturan.

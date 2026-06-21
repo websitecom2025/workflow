@@ -4,6 +4,9 @@ import { supabase } from '../../lib/supabase';
 import { ShoppingCart, X, Loader2, Music2, PlayCircle, MapPin, ArrowUpRight, Menu, CheckCircle, MessageCircle, Search, Globe, Scissors } from 'lucide-react';
 import Image from 'next/image';
 import FnBCustomerPage from './FnBCustomerPage';
+import HotelCustomerPage from './HotelCustomerPage';
+import GadgetCustomerPage from './GadgetCustomerPage';
+import VapeCustomerPage from './VapeCustomerPage';
 
 const GLOBAL_LANGUAGES = [
   { code: 'id', name: 'Bahasa Indonesia' }, { code: 'en', name: 'English (US/UK)' },
@@ -702,6 +705,48 @@ export default function UltimateCustomerFix({ params, overrideKapsterSlug }) {
         data={data}
         params={params}
         tableNumber={tableNumber}
+        handleOmniAction={handleOmniAction}
+        platformStatus={platformStatus}
+        platformMsg={platformMsg}
+        hiddenMenus={hiddenMenus}
+        loadAll={fetchAllData}
+      />
+    );
+  }
+
+  if (data.settings?.business_type === 'hotel') {
+    return (
+      <HotelCustomerPage
+        data={data}
+        params={params}
+        handleOmniAction={handleOmniAction}
+        platformStatus={platformStatus}
+        platformMsg={platformMsg}
+        hiddenMenus={hiddenMenus}
+        loadAll={fetchAllData}
+      />
+    );
+  }
+
+  if (data.settings?.business_type === 'gadget') {
+    return (
+      <GadgetCustomerPage
+        data={data}
+        params={params}
+        handleOmniAction={handleOmniAction}
+        platformStatus={platformStatus}
+        platformMsg={platformMsg}
+        hiddenMenus={hiddenMenus}
+        loadAll={fetchAllData}
+      />
+    );
+  }
+
+  if (data.settings?.business_type === 'vape') {
+    return (
+      <VapeCustomerPage
+        data={data}
+        params={params}
         handleOmniAction={handleOmniAction}
         platformStatus={platformStatus}
         platformMsg={platformMsg}
