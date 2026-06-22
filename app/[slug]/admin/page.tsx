@@ -1959,6 +1959,7 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
         </div>
       </div>
     );
+  }
   if (data.settings?.business_type === 'hotel') {
     return <AdminHotelPage params={params} settings={data.settings} />;
   }
