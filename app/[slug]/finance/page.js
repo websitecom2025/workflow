@@ -622,17 +622,17 @@ export default function EnterpriseFounderHub({ params }) {
   const adt = stats.totalTrx / stats.daysCount;
 
   return (
-    <div style={{ background: '#050505', color: 'white', minHeight: '100vh', padding: '25px', paddingBottom: '100px', fontFamily: 'Inter, sans-serif' }}>
+    <div className="founder-container" style={{ background: '#050505', color: 'white', minHeight: '100vh', paddingBottom: '100px', fontFamily: 'Inter, sans-serif' }}>
       
       {/* HEADER ENTITY */}
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px', background: cBg, padding: '25px 35px', borderRadius: '30px', border: '1px solid #222' }}>
+      <header className="founder-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px', background: cBg, padding: '25px 35px', borderRadius: '30px', border: '1px solid #222' }}>
         <div>
            <h1 style={{ color: pColor, fontSize: '28px', margin: '0 0 8px', fontWeight: '900', letterSpacing:'1px', textTransform:'uppercase' }}>{hqSettings?.studio_name || 'EXECUTIVE'} HQ CONSOLE</h1>
            <p style={{ color: '#888', fontSize: '14px', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
              <Search size={14}/> Real-time Aggregated Financial & Human Capital Intelligence
            </p>
         </div>
-        <div style={{ display: 'flex', gap:'20px', alignItems:'center' }}>
+        <div className="founder-header-right" style={{ display: 'flex', gap:'20px', alignItems:'center' }}>
             <div style={{ background: 'rgba(0,255,136,0.05)', padding: '12px 25px', borderRadius: '20px', border: `1px solid rgba(0,255,136,0.3)`, textAlign: 'right' }}>
                <p style={{ margin: 0, color: '#00ff88', fontSize: '11px', fontWeight: 'bold', textTransform: 'uppercase' }}>Jejak Kehadiran Staff</p>
                <h3 style={{ margin: 0, color: 'white', fontSize: '22px', fontWeight: '900' }}>{allAttendances.length} <span style={{fontSize:'12px', color:'#666'}}>Log</span></h3>
@@ -1399,6 +1399,7 @@ export default function EnterpriseFounderHub({ params }) {
 
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        .founder-container { padding: 35px 25px; }
         .lux-card { background: #0a0a0a; border-radius: 40px; box-shadow: 0 40px 80px rgba(0,0,0,0.9); } 
         .input-lux { background: #000; border: 1px solid #222; border-radius: 18px; padding: 18px; color: white; width: 100%; outline: none; box-sizing: border-box; font-weight: bold; transition: 0.3s; font-family: 'Inter', sans-serif;} 
         .input-lux:focus { border-color: ${pColor}; background: #050505; box-shadow: 0 0 0 4px rgba(255,215,0,0.05);} 
@@ -1406,6 +1407,12 @@ export default function EnterpriseFounderHub({ params }) {
         .no-scrollbar::-webkit-scrollbar { display: none; } 
         table tr:hover { background: rgba(255,255,255,0.02) !important; }
         button:active { transform: scale(0.98); }
+        @media (max-width: 768px) {
+          .founder-container { padding: 15px !important; }
+          .founder-header { flex-direction: column !important; text-align: center !important; gap: 20px !important; padding: 25px 20px !important; }
+          .founder-header-right { flex-direction: column !important; width: 100% !important; gap: 10px !important; }
+          .founder-header-right > div { width: 100% !important; text-align: center !important; box-sizing: border-box !important; }
+        }
       `}</style>
 
       {/* ✅ OMNI-LOCK: UNIVERSAL PIN MODAL UI */}
