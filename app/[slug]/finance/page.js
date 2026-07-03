@@ -820,11 +820,11 @@ export default function EnterpriseFounderHub({ params }) {
                <table style={{ width: '100%', minWidth: '900px', textAlign: 'left', borderCollapse: 'collapse', fontSize: '13px' }}>
                   <thead style={{ background: '#000', borderBottom: `2px solid ${pColor}` }}>
                      <tr>
-                        <th style={{padding:'25px', color: pColor, textTransform: 'uppercase', letterSpacing: '1px'}}>Identitas Cabang</th>
-                        <th style={{padding:'25px', color: pColor, textTransform: 'uppercase', letterSpacing: '1px', textAlign: 'center'}}>Vol. Trx</th>
-                        <th style={{padding:'25px', color: pColor, textTransform: 'uppercase', letterSpacing: '1px'}}>Omset (Gross)</th>
-                        <th style={{padding:'25px', color: pColor, textTransform: 'uppercase', letterSpacing: '1px'}}>Total Beban</th>
-                        <th style={{padding:'25px', color: pColor, textTransform: 'uppercase', letterSpacing: '1px'}}>Profitabilitas</th>
+                        <th style={{padding:'15px 20px', color: pColor, textTransform: 'uppercase', letterSpacing: '1px', whiteSpace: 'nowrap'}}>Identitas Cabang</th>
+                        <th style={{padding:'15px 20px', color: pColor, textTransform: 'uppercase', letterSpacing: '1px', textAlign: 'center', whiteSpace: 'nowrap'}}>Vol. Trx</th>
+                        <th style={{padding:'15px 20px', color: pColor, textTransform: 'uppercase', letterSpacing: '1px', whiteSpace: 'nowrap'}}>Omset (Gross)</th>
+                        <th style={{padding:'15px 20px', color: pColor, textTransform: 'uppercase', letterSpacing: '1px', whiteSpace: 'nowrap'}}>Total Beban</th>
+                        <th style={{padding:'15px 20px', color: pColor, textTransform: 'uppercase', letterSpacing: '1px', whiteSpace: 'nowrap'}}>Profitabilitas</th>
                      </tr>
                   </thead>
                   <tbody>
@@ -833,11 +833,11 @@ export default function EnterpriseFounderHub({ params }) {
                         const totalBeban = stat.hpp + stat.payroll + stat.opex;
                         return (
                            <tr key={slug} style={{ borderBottom: '1px solid #222', transition: '0.2s' }}>
-                              <td style={{padding:'25px'}}>
-                                <b style={{fontSize:'16px', color:'white', textTransform: 'uppercase'}}>{stat.name}</b><br/>
+                              <td style={{padding:'15px 20px', whiteSpace: 'nowrap', minWidth: '240px'}}>
+                                <b style={{fontSize:'15px', color:'white', textTransform: 'uppercase'}}>{stat.name}</b><br/>
                                 <span style={{color:'#666', fontSize:'11px', fontFamily: 'monospace'}}>{slug}</span>
                               </td>
-                              <td style={{padding:'25px', textAlign: 'center', minWidth: '130px'}}>
+                              <td style={{padding:'15px 20px', textAlign: 'center', minWidth: '130px'}}>
                                  <span style={{
                                    background: 'rgba(255,255,255,0.05)', 
                                    color: 'white', 
@@ -856,17 +856,17 @@ export default function EnterpriseFounderHub({ params }) {
                                    <span style={{color: '#888', fontSize: '9px', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.5px'}}>Sls</span>
                                  </span>
                               </td>
-                              <td style={{padding:'25px', color:'#00ff88', fontWeight:'bold', fontSize:'16px'}}>Rp {stat.gross.toLocaleString()}</td>
-                              <td style={{padding:'25px', color:'#ff4444', fontWeight:'bold', fontSize:'16px'}}>Rp {totalBeban.toLocaleString()}</td>
-                              <td style={{padding:'25px'}}>
+                              <td style={{padding:'15px 20px', color:'#00ff88', fontWeight:'bold', fontSize:'15px', whiteSpace: 'nowrap'}}>Rp {stat.gross.toLocaleString()}</td>
+                              <td style={{padding:'15px 20px', color:'#ff4444', fontWeight:'bold', fontSize:'15px', whiteSpace: 'nowrap'}}>Rp {totalBeban.toLocaleString()}</td>
+                              <td style={{padding:'15px 20px', whiteSpace: 'nowrap'}}>
                                 <div style={{ 
                                   background: stat.net >= 0 ? 'rgba(0,255,136,0.1)' : 'rgba(255,68,68,0.1)', 
                                   color: stat.net >= 0 ? '#00ff88' : '#ff4444', 
-                                  padding: '12px 20px', 
-                                  borderRadius: '15px', 
+                                  padding: '10px 18px', 
+                                  borderRadius: '12px', 
                                   fontWeight: '900', 
                                   display: 'inline-block', 
-                                  fontSize:'18px',
+                                  fontSize:'16px',
                                   border: `1px solid ${stat.net >= 0 ? 'rgba(0,255,136,0.2)' : 'rgba(255,68,68,0.2)'}`
                                 }}>
                                   Rp {stat.net.toLocaleString()}
