@@ -3323,7 +3323,20 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
         {/* ======================= TAB: SERVICE ======================= */}
         {tab === "service" && (
           <div style={{ paddingBottom: "100px" }}>
-            <button className="btn-gold-min" style={{ marginBottom: "20px", background: pColor, color: "black" }} onClick={async () => { await supabase.from("studio_services").insert([{ name: "New Service", price: 0, business_slug: params.slug, disabled_kapsters: [], kapster_prices: {} }]); loadAll(); }}>
+            <button className="btn-gold-min" style={{ marginBottom: "20px", background: pColor, color: "black" }} onClick={async () => {
+              const { error } = await supabase.from("studio_services").insert([{
+                name: "New Service",
+                price: 0,
+                business_slug: params.slug,
+                disabled_kapsters: [],
+                kapster_prices: {}
+              }]);
+              if (error) {
+                alert("[CRITICAL ERROR] Gagal menambahkan layanan: " + error.message);
+              } else {
+                loadAll();
+              }
+            }}>
               + ADD SERVICE
             </button>
             {data.services.map((s, i) => (
@@ -3465,7 +3478,21 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
               </div>
             )}
             
-            <button className="btn-gold-min" style={{ marginBottom: "20px", background: pColor, color: "black" }} onClick={async () => { await supabase.from("products_store").insert([{ name: "New Product", price: 0, discount_pct: 0, base_price: 0, business_slug: params.slug }]); loadAll(); }}>
+            <button className="btn-gold-min" style={{ marginBottom: "20px", background: pColor, color: "black" }} onClick={async () => {
+              const { error } = await supabase.from("products_store").insert([{
+                name: "New Product",
+                price: 0,
+                discount_pct: 0,
+                base_price: 0,
+                stock_qty: 0,
+                business_slug: params.slug
+              }]);
+              if (error) {
+                alert("[CRITICAL ERROR] Gagal menambahkan produk: " + error.message);
+              } else {
+                loadAll();
+              }
+            }}>
               + ADD PRODUCT
             </button>
             {data.products.map((p, i) => (

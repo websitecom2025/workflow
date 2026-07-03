@@ -353,6 +353,27 @@ ALTER TABLE public.kapsters ADD COLUMN IF NOT EXISTS off_days JSONB DEFAULT '[]'
 ALTER TABLE public.kapsters ADD COLUMN IF NOT EXISTS kasbon_balance NUMERIC DEFAULT 0;
 ALTER TABLE public.kapsters ADD COLUMN IF NOT EXISTS is_available BOOLEAN DEFAULT true;
 
+-- Safe additions for pre-existing products_store
+ALTER TABLE public.products_store ADD COLUMN IF NOT EXISTS discount_pct NUMERIC DEFAULT 0;
+ALTER TABLE public.products_store ADD COLUMN IF NOT EXISTS base_price NUMERIC DEFAULT 0;
+ALTER TABLE public.products_store ADD COLUMN IF NOT EXISTS has_variants BOOLEAN DEFAULT false;
+ALTER TABLE public.products_store ADD COLUMN IF NOT EXISTS variants_data JSONB DEFAULT '[]'::jsonb;
+ALTER TABLE public.products_store ADD COLUMN IF NOT EXISTS uom TEXT DEFAULT 'pcs';
+ALTER TABLE public.products_store ADD COLUMN IF NOT EXISTS stock_qty INTEGER DEFAULT 0;
+ALTER TABLE public.products_store ADD COLUMN IF NOT EXISTS low_stock_threshold INTEGER DEFAULT 0;
+ALTER TABLE public.products_store ADD COLUMN IF NOT EXISTS last_opname_at TIMESTAMPTZ;
+ALTER TABLE public.products_store ADD COLUMN IF NOT EXISTS description TEXT;
+ALTER TABLE public.products_store ADD COLUMN IF NOT EXISTS image_url TEXT;
+ALTER TABLE public.products_store ADD COLUMN IF NOT EXISTS category TEXT;
+
+-- Safe additions for pre-existing studio_services
+ALTER TABLE public.studio_services ADD COLUMN IF NOT EXISTS duration_minutes INTEGER DEFAULT 45;
+ALTER TABLE public.studio_services ADD COLUMN IF NOT EXISTS disabled_kapsters JSONB DEFAULT '[]'::jsonb;
+ALTER TABLE public.studio_services ADD COLUMN IF NOT EXISTS kapster_prices JSONB DEFAULT '{}'::jsonb;
+ALTER TABLE public.studio_services ADD COLUMN IF NOT EXISTS description TEXT;
+ALTER TABLE public.studio_services ADD COLUMN IF NOT EXISTS image_url TEXT;
+ALTER TABLE public.studio_services ADD COLUMN IF NOT EXISTS category TEXT;
+
 -- Safe additions for pre-existing studio_preferences
 ALTER TABLE public.studio_preferences ADD COLUMN IF NOT EXISTS open_time TEXT DEFAULT '10:00';
 ALTER TABLE public.studio_preferences ADD COLUMN IF NOT EXISTS close_time TEXT DEFAULT '22:00';
