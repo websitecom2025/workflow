@@ -340,6 +340,7 @@ ALTER TABLE public.studio_settings ADD COLUMN IF NOT EXISTS sub_tagline TEXT;
 ALTER TABLE public.studio_settings ADD COLUMN IF NOT EXISTS whatsapp TEXT;
 
 -- Safe additions for pre-existing kapsters table
+ALTER TABLE public.kapsters ADD COLUMN IF NOT EXISTS profile_pic TEXT;
 ALTER TABLE public.kapsters ADD COLUMN IF NOT EXISTS ig_username TEXT;
 ALTER TABLE public.kapsters ADD COLUMN IF NOT EXISTS tiktok_username TEXT;
 ALTER TABLE public.kapsters ADD COLUMN IF NOT EXISTS whatsapp_staff TEXT;
@@ -944,6 +945,11 @@ BEGIN
     CREATE POLICY "Public Delete Access on portofolio" ON storage.objects FOR DELETE USING (bucket_id = 'portofolio');
   END IF;
 END $$;
+
+-- Safe additions for pre-existing studio_members table
+ALTER TABLE public.studio_members ADD COLUMN IF NOT EXISTS address TEXT;
+ALTER TABLE public.studio_members ADD COLUMN IF NOT EXISTS region TEXT;
+ALTER TABLE public.studio_members ADD COLUMN IF NOT EXISTS payment_terms_days INTEGER DEFAULT 14;
 
 -- Force PostgREST schema cache reload in Supabase
 NOTIFY pgrst, 'reload schema';

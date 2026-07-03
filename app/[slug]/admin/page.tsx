@@ -8,6 +8,7 @@ import AdminHotelPage from "../admin-hotel/page";
 import AdminGadgetPage from "../admin-gadget/page";
 import AdminVapePage from "../admin-vape/page";
 import AdminSurfingPage from "../admin-surfing/page";
+import AdminDistributorPage from "../admin-distributor/page";
 import {
   Save,
   Camera,
@@ -68,6 +69,7 @@ const ROLE_OPTIONS: Record<string, string[]> = {
   gadget:     ['Teknisi', 'Sales / SPG', 'Stock Keeper', 'Cashier', 'Store Manager'],
   vape:       ['Vaporista', 'Store Assistant', 'Cashier', 'Manager'],
   surfing:    ['Surf Coach', 'Surf Guide', 'Store Keeper', 'Cashier', 'Admin', 'Manager'],
+  distributor:['Sales Lapangan', 'Driver / Delivery Staff', 'Warehouse Keeper', 'Supervisor', 'Admin', 'Manager'],
 };
 
 const AVAILABLE_MENUS = [
@@ -672,12 +674,12 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
     const allowedTabs = ["settings", "finance", "payroll", "crm", "membership", "personnel", "academy", "collections", "service", "product", "gudang", "audit", "wallet"];
     if (bt === 'fnb') {
       allowedTabs.push("fnb_discount");
-    } else if (['hotel', 'gadget', 'vape', 'surfing'].includes(bt)) {
+    } else if (['hotel', 'gadget', 'vape', 'surfing', 'distributor'].includes(bt)) {
       allowedTabs.push(`${bt}_dashboard`, "fnb_discount");
     }
     
     if (!allowedTabs.includes(tab)) {
-      if (['hotel', 'gadget', 'vape'].includes(bt)) {
+      if (['hotel', 'gadget', 'vape', 'surfing', 'distributor'].includes(bt)) {
         setTab(`${bt}_dashboard`);
       } else {
         setTab('settings');
@@ -2125,7 +2127,7 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
           let tabsList = ["settings", "finance", "payroll", "crm", "membership", "personnel", "academy", "collections", "service", "product", "gudang", "audit", "wallet"];
           if (bt === 'fnb') {
             tabsList.push("fnb_discount");
-          } else if (['hotel', 'gadget', 'vape', 'surfing'].includes(bt)) {
+          } else if (['hotel', 'gadget', 'vape', 'surfing', 'distributor'].includes(bt)) {
             tabsList.unshift(`${bt}_dashboard`, "fnb_discount");
           }
           return tabsList.map((tabKey) => {
@@ -2167,6 +2169,7 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
                   if (tabName === 'gadget_dashboard') return '📱 GADGET DASHBOARD';
                   if (tabName === 'vape_dashboard') return '💨 VAPE LOUNGE DASHBOARD';
                   if (tabName === 'surfing_dashboard') return '🏄 SURFING DASHBOARD';
+                  if (tabName === 'distributor_dashboard') return '🚚 DISTRIBUTOR DASHBOARD';
                   if (tabName === 'payroll') return `PAYROLL ${TERMS.STAFF_TITLE.split(' / ')[0].toUpperCase()}`;
                   if (tabName === 'personnel') return `MANAGE ${TERMS.STAFF_TITLE.toUpperCase()}`;
                   if (tabName === 'service') return TERMS.SERVICE_TITLE.toUpperCase();
@@ -2176,7 +2179,7 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
                     if (bt === 'fnb') return 'GUDANG & RESEP';
                     if (bt === 'clinic') return 'STOK OBAT & BAHAN';
                     if (bt === 'mechanic') return 'STOK SPAREPART';
-                    if (bt === 'retail') return 'STOK GUDANG';
+                    if (bt === 'retail' || bt === 'distributor') return 'STOK GUDANG';
                     if (bt === 'surfing') return 'GUDANG PAPAN & PERALATAN';
                     return 'GUDANG & STOK';
                   }
@@ -2203,12 +2206,13 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
       })()}
       </div>
 
-      {['hotel_dashboard', 'gadget_dashboard', 'vape_dashboard', 'surfing_dashboard'].includes(tab) ? (
+      {['hotel_dashboard', 'gadget_dashboard', 'vape_dashboard', 'surfing_dashboard', 'distributor_dashboard'].includes(tab) ? (
         <div style={{ marginTop: "15px" }}>
           {tab === "hotel_dashboard" && <AdminHotelPage params={params} settings={data.settings} />}
           {tab === "gadget_dashboard" && <AdminGadgetPage params={params} settings={data.settings} />}
           {tab === "vape_dashboard" && <AdminVapePage params={params} settings={data.settings} />}
           {tab === "surfing_dashboard" && <AdminSurfingPage params={params} settings={data.settings} />}
+          {tab === "distributor_dashboard" && <AdminDistributorPage params={params} settings={data.settings} />}
         </div>
       ) : (
         <div className="lux-card" style={{ background: cBg, borderColor: "rgba(255,255,255,0.05)" }}>
@@ -2498,6 +2502,7 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
                     <option value="gadget">Gadget Store (HP & Laptop)</option>
                     <option value="vape">Vape Shop & Liquid Lounge</option>
                     <option value="surfing">Surfing Lesson & Board Rental</option>
+                    <option value="distributor">FMCG Distributor & Food Supplier</option>
                   </select>
                 </div>
                 <div style={{ flex: 1 }}>

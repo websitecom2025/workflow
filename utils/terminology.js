@@ -11,7 +11,8 @@ export const INDUSTRY_TYPES = [
   { id: 'hotel', label: 'Hotel Global / Hospitality' },
   { id: 'gadget', label: 'Gadget Store (HP & Laptop)' },
   { id: 'vape', label: 'Vape Shop & Liquid Lounge' },
-  { id: 'surfing', label: 'Surfing Lesson & Board Rental' }
+  { id: 'surfing', label: 'Surfing Lesson & Board Rental' },
+  { id: 'distributor', label: 'FMCG Distributor & Food Supplier' }
 ];
 
 export const CURRENCIES = [
@@ -35,7 +36,8 @@ const DICTIONARY = {
   hotel: { STAFF_TITLE: 'Housekeeper / Staf', SERVICE_TITLE: 'Paket Inap / Layanan', SEAT_TITLE: 'Nomor Kamar', PRODUCT_TITLE: 'Fasilitas Ekstra', APPOINTMENT: 'Booking Kamar', HAS_APPOINTMENT: true },
   gadget: { STAFF_TITLE: 'Teknisi / Kasir', SERVICE_TITLE: 'Servis / Jasa', SEAT_TITLE: 'Rak / Meja', PRODUCT_TITLE: 'Gadget (IMEI)', APPOINTMENT: 'Antrean Servis', HAS_APPOINTMENT: true },
   vape: { STAFF_TITLE: 'Vaporista', SERVICE_TITLE: 'Recoil / Jasa', SEAT_TITLE: 'Vapor Bar', PRODUCT_TITLE: 'Liquid & Coils', APPOINTMENT: 'Rewick Slot', HAS_APPOINTMENT: true },
-  surfing: { STAFF_TITLE: 'Instruktur / Surf Guide', SERVICE_TITLE: 'Sesi Surf / Sewa Papan', SEAT_TITLE: 'Slot Papan / Guide', PRODUCT_TITLE: 'Surf Gear / Accessories', APPOINTMENT: 'Jadwal Surfing', HAS_APPOINTMENT: true }
+  surfing: { STAFF_TITLE: 'Instruktur / Surf Guide', SERVICE_TITLE: 'Sesi Surf / Sewa Papan', SEAT_TITLE: 'Slot Papan / Guide', PRODUCT_TITLE: 'Surf Gear / Accessories', APPOINTMENT: 'Jadwal Surfing', HAS_APPOINTMENT: true },
+  distributor: { STAFF_TITLE: 'Sales Lapangan', SERVICE_TITLE: 'Layanan Pengiriman', SEAT_TITLE: 'Gudang Utama', PRODUCT_TITLE: 'Barang FMCG', APPOINTMENT: 'Jadwal Pengiriman', HAS_APPOINTMENT: true }
 };
 
 export const getTerms = (businessType = 'barbershop') => {
@@ -267,6 +269,22 @@ export const ANALYTICS_DICT = {
       { id: 'coaching_ratio', label: 'Sesi Instruktur per Hari', tooltip: 'Rata-rata sesi kelas berselancar per hari' },
       { id: 'gear_sales', label: 'Surf Gear Attach Rate %', tooltip: 'Persentase sewa papan yang dibarengi pembelian surf gear' },
       { id: 'avg_surf_ticket', label: 'Avg Surf Ticket Value', tooltip: 'Rata-rata nilai transaksi sewa/kursus' }
+    ]
+  },
+  distributor: {
+    CAT_1: { key: 'PRODUCT', label: 'Nugget & Frozen', icon: '❄️', color: '#FFD700' },
+    CAT_2: { key: 'DRY',     label: 'Dry Food / Snack', icon: '🍪', color: '#00ff88' },
+    CAT_3: { key: 'BEVERAGE', label: 'Minuman / FMCG', icon: '🧃', color: '#ff8800' },
+    CAT_4: { key: 'OTHER',    label: 'Lainnya / Retur', icon: '📦', color: '#00aaff' },
+    PRIMARY_METRIC: 'Toko Terpopuler',
+    SEAT_LABEL: 'Gudang',
+    STAFF_METRIC: 'Kunjungan per Sales/Hari',
+    COGS_LABEL: 'HPP Barang FMCG',
+    UNIQUE_KPI: [
+      { id: 'ar_aging', label: 'Piutang Jatuh Tempo', tooltip: 'Jumlah piutang yang mendekati atau melewati jatuh tempo' },
+      { id: 'retur_rate', label: 'Retur Rate (%)', tooltip: 'Persentase nilai barang retur dibanding total omzet' },
+      { id: 'out_of_stock_kpi', label: 'OutOfStock Items', tooltip: 'Jumlah item dengan stok di bawah batas minimum' },
+      { id: 'profit_per_toko_kpi', label: 'Avg Profit per Toko', tooltip: 'Total laba bersih ÷ jumlah toko aktif' }
     ]
   }
 };
@@ -554,6 +572,31 @@ export const getAnalyticsTerms = (businessType = 'barbershop') => {
       kpi4_icon: '💰',
       kpi4_formula: (gross, trx, unique, days, mix) => {
         const val = trx > 0 ? Math.round(gross / trx) : 0;
+        return `Rp ${val.toLocaleString()}`;
+      },
+    },
+    distributor: {
+      kpi1_label: 'Nilai Piutang Aktif',
+      kpi1_icon: '💳',
+      kpi1_formula: (gross, trx, unique, days, mix) => {
+        const val = unique?.arActive || 0;
+        return `Rp ${val.toLocaleString()}`;
+      },
+      kpi2_label: 'Retur Rate (%)',
+      kpi2_icon: '♻️',
+      kpi2_formula: (gross, trx, unique, days, mix) => {
+        const pct = unique?.returRate || 0;
+        return `${pct.toFixed(1)}%`;
+      },
+      kpi3_label: 'Item Stok Kritis',
+      kpi3_icon: '⚠️',
+      kpi3_formula: (gross, trx, unique, days, mix) => {
+        return `${unique?.criticalStockItems || 0} SKU`;
+      },
+      kpi4_label: 'Laba per Toko',
+      kpi4_icon: '🏪',
+      kpi4_formula: (gross, trx, unique, days, mix) => {
+        const val = unique?.profitPerToko || 0;
         return `Rp ${val.toLocaleString()}`;
       },
     },
