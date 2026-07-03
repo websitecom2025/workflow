@@ -935,12 +935,12 @@ export default function EnterpriseFounderHub({ params }) {
                <table style={{ width: '100%', minWidth: '1000px', textAlign: 'left', borderCollapse: 'collapse', fontSize: '13px' }}>
                   <thead style={{ background: '#000', borderBottom: `2px solid ${pColor}` }}>
                      <tr>
-                        <th style={{padding:'20px', color: pColor}}>Tanggal</th>
-                        <th style={{padding:'20px', color: pColor}}>Cabang</th>
-                        <th style={{padding:'20px', color: pColor}}>Nama Staff</th>
-                        <th style={{padding:'20px', color: '#00ff88', textAlign:'center'}}>Jam Masuk</th>
-                        <th style={{padding:'20px', color: pColor, textAlign:'center'}}>Status Lokasi</th>
-                        <th style={{padding:'20px', color: '#ff4444', textAlign:'center'}}>Jam Pulang</th>
+                        <th style={{padding:'15px 20px', color: pColor, whiteSpace: 'nowrap'}}>Tanggal</th>
+                        <th style={{padding:'15px 20px', color: pColor, whiteSpace: 'nowrap'}}>Cabang</th>
+                        <th style={{padding:'15px 20px', color: pColor, whiteSpace: 'nowrap'}}>Nama Staff</th>
+                        <th style={{padding:'15px 20px', color: '#00ff88', textAlign:'center', whiteSpace: 'nowrap'}}>Jam Masuk</th>
+                        <th style={{padding:'15px 20px', color: pColor, textAlign:'center', whiteSpace: 'nowrap'}}>Status Lokasi</th>
+                        <th style={{padding:'15px 20px', color: '#ff4444', textAlign:'center', whiteSpace: 'nowrap'}}>Jam Pulang</th>
                      </tr>
                   </thead>
                   <tbody>
@@ -951,20 +951,20 @@ export default function EnterpriseFounderHub({ params }) {
                            const isValidLoc = (a.status_lokasi_in || '').toLowerCase().includes("valid");
                            return (
                            <tr key={i} style={{ borderBottom: '1px solid #222', background: isValidLoc ? 'transparent' : 'rgba(255,0,0,0.02)' }}>
-                              <td style={{padding:'20px', color:'white', fontWeight:'bold'}}>🗓️ {a.shift_date}</td>
-                              <td style={{padding:'20px'}}><span style={{background:'#000', border:'1px solid #333', padding:'6px 12px', borderRadius:'10px', fontSize:'11px', color:'#888'}}>{branchesDict[a.business_slug] || a.business_slug}</span></td>
-                              <td style={{padding:'20px', color:'white', fontSize:'15px', fontWeight:'900', textTransform:'uppercase'}}>{a.kapster_name}</td>
-                              <td style={{padding:'20px', textAlign:'center'}}>
-                                 {a.check_in_time ? <div style={{ background:'#001a11', border:'1px solid #00ff88', color:'#00ff88', padding:'10px', borderRadius:'12px', fontWeight:'900' }}>{a.check_in_time.substring(0,5)}</div> : <span style={{color:'#444'}}>N/A</span>}
+                              <td style={{padding:'15px 20px', color:'white', fontWeight:'bold', whiteSpace: 'nowrap', verticalAlign: 'middle'}}>🗓️ {a.shift_date}</td>
+                              <td style={{padding:'15px 20px', whiteSpace: 'nowrap', verticalAlign: 'middle'}}><span style={{background:'#000', border:'1px solid #333', padding:'6px 12px', borderRadius:'10px', fontSize:'11px', color:'#888'}}>{branchesDict[a.business_slug] || a.business_slug}</span></td>
+                              <td style={{padding:'15px 20px', color:'white', fontSize:'15px', fontWeight:'900', textTransform:'uppercase', whiteSpace: 'nowrap', verticalAlign: 'middle'}}>{a.kapster_name}</td>
+                              <td style={{padding:'15px 20px', textAlign:'center', whiteSpace: 'nowrap', verticalAlign: 'middle'}}>
+                                 {a.check_in_time ? <div style={{ background:'#001a11', border:'1px solid #00ff88', color:'#00ff88', padding:'10px', borderRadius:'12px', fontWeight:'900', display: 'inline-block' }}>{a.check_in_time.substring(0,5)}</div> : <span style={{color:'#444'}}>N/A</span>}
                               </td>
-                              <td style={{padding:'20px', textAlign:'center'}}>
+                              <td style={{padding:'15px 20px', textAlign:'center', whiteSpace: 'nowrap', verticalAlign: 'middle'}}>
                                  {isValidLoc ? 
-                                   <span style={{background:'rgba(0,255,136,0.1)', color:'#00ff88', padding:'8px 15px', borderRadius:'20px', fontWeight:'bold', fontSize:'11px', border: '1px solid rgba(0,255,136,0.2)'}}><MapPin size={12} style={{verticalAlign:'middle', marginRight:'5px'}}/> TERVERIFIKASI</span> : 
-                                   <span style={{background:'rgba(255,68,68,0.1)', color:'#ff4444', padding:'8px 15px', borderRadius:'20px', fontWeight:'bold', fontSize:'11px', border: '1px solid rgba(255,68,68,0.2)'}}><AlertTriangle size={12} style={{verticalAlign:'middle', marginRight:'5px'}}/> {a.status_lokasi_in || 'LUAR JANGKAUAN'}</span>
+                                   <span style={{background:'rgba(0,255,136,0.1)', color:'#00ff88', padding:'8px 15px', borderRadius:'20px', fontWeight:'bold', fontSize:'11px', border: '1px solid rgba(0,255,136,0.2)', display: 'inline-flex', alignItems: 'center', gap: '5px'}}><MapPin size={12}/> TERVERIFIKASI</span> : 
+                                   <span style={{background:'rgba(255,68,68,0.1)', color:'#ff4444', padding:'8px 15px', borderRadius:'20px', fontWeight:'bold', fontSize:'11px', border: '1px solid rgba(255,68,68,0.2)', display: 'inline-flex', alignItems: 'center', gap: '5px'}}><AlertTriangle size={12}/> {a.status_lokasi_in || 'LUAR JANGKAUAN'}</span>
                                  }
                               </td>
-                              <td style={{padding:'20px', textAlign:'center'}}>
-                                 {a.check_out_time ? <div style={{ background:'#1a0000', border:'1px solid #ff4444', color:'#ff4444', padding:'10px', borderRadius:'12px', fontWeight:'900' }}>{a.check_out_time.substring(0,5)}</div> : <Loader2 className="animate-spin" size={16} style={{margin:'0 auto'}}/>}
+                              <td style={{padding:'15px 20px', textAlign:'center', whiteSpace: 'nowrap', verticalAlign: 'middle'}}>
+                                 {a.check_out_time ? <div style={{ background:'#1a0000', border:'1px solid #ff4444', color:'#ff4444', padding:'10px', borderRadius:'12px', fontWeight:'900', display: 'inline-block' }}>{a.check_out_time.substring(0,5)}</div> : <Loader2 className="animate-spin" size={16} style={{margin:'0 auto'}}/>}
                               </td>
                            </tr>
                            )
@@ -1007,12 +1007,12 @@ export default function EnterpriseFounderHub({ params }) {
                <table style={{ width: '100%', minWidth: '1000px', textAlign: 'left', borderCollapse: 'collapse', fontSize: '13px' }}>
                   <thead style={{ background: '#000', borderBottom: `2px solid #ff4444` }}>
                      <tr>
-                        <th style={{padding:'20px', color: '#ff4444'}}>Tanggal</th>
-                        <th style={{padding:'20px', color: '#ff4444'}}>Cabang / Sumber</th>
-                        <th style={{padding:'20px', color: '#ff4444'}}>Kategori</th>
-                        <th style={{padding:'20px', color: '#ff4444'}}>Keterangan & Bukti</th>
-                        <th style={{padding:'20px', color: '#ff4444'}}>Nominal (IDR)</th>
-                        <th style={{padding:'20px', color: '#ff4444'}}>Aksi 🔐</th>
+                        <th style={{padding:'15px 20px', color: '#ff4444', whiteSpace: 'nowrap'}}>Tanggal</th>
+                        <th style={{padding:'15px 20px', color: '#ff4444', whiteSpace: 'nowrap'}}>Cabang / Sumber</th>
+                        <th style={{padding:'15px 20px', color: '#ff4444', whiteSpace: 'nowrap'}}>Kategori</th>
+                        <th style={{padding:'15px 20px', color: '#ff4444', whiteSpace: 'nowrap'}}>Keterangan & Bukti</th>
+                        <th style={{padding:'15px 20px', color: '#ff4444', whiteSpace: 'nowrap'}}>Nominal (IDR)</th>
+                        <th style={{padding:'15px 20px', color: '#ff4444', whiteSpace: 'nowrap'}}>Aksi 🔐</th>
                      </tr>
                   </thead>
                   <tbody>
@@ -1027,8 +1027,8 @@ export default function EnterpriseFounderHub({ params }) {
                             const cleanDesc = desc.replace('[FINANCE_HQ] ', '').replace('[POS_KASIR]', '').trim();
                             return (
                            <tr key={e.id} style={{ borderBottom: '1px solid #222', background: e.category === 'MODAL_INVESTASI' ? 'rgba(0,255,136,0.03)' : 'transparent' }}>
-                              <td style={{padding:'20px', color:'white', fontWeight:'bold'}}>🔥 {e.expense_date}</td>
-                              <td style={{padding:'20px'}}>
+                              <td style={{padding:'15px 20px', color:'white', fontWeight:'bold', whiteSpace: 'nowrap', verticalAlign: 'middle'}}>🔥 {e.expense_date}</td>
+                              <td style={{padding:'15px 20px', whiteSpace: 'nowrap', verticalAlign: 'middle'}}>
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                                    <span style={{background:'#000', padding:'6px 15px', borderRadius:'10px', fontSize:'11px', border:'1px solid #333', fontWeight:'bold'}}>
                                      {e.branch_slug === 'ALL_BRANCHES' ? 'HQ / PUSAT' : branchesDict[e.branch_slug]}
@@ -1039,8 +1039,8 @@ export default function EnterpriseFounderHub({ params }) {
                                    </span>
                                  </div>
                               </td>
-                              <td style={{padding:'20px', color: e.category === 'MODAL_INVESTASI' ? '#00ff88' : pColor, fontWeight:'bold'}}>{e.category}</td>
-                              <td style={{padding:'20px', color:'#aaa', maxWidth: '300px'}}>
+                              <td style={{padding:'15px 20px', color: e.category === 'MODAL_INVESTASI' ? '#00ff88' : pColor, fontWeight:'bold', whiteSpace: 'nowrap', verticalAlign: 'middle'}}>{e.category}</td>
+                              <td style={{padding:'15px 20px', color:'#aaa', maxWidth: '300px', verticalAlign: 'middle'}}>
                                  <p style={{margin: '0 0 10px', lineHeight: '1.4'}}>{cleanDesc || '-'}</p>
                                  {e.receipt_url && (
                                    <button onClick={() => setProofModal(e.receipt_url)} style={{background:'transparent', border:'1px solid #444', color:'white', padding:'6px 12px', borderRadius:'10px', fontSize:'10px', cursor:'pointer', fontWeight:'bold', display: 'flex', alignItems: 'center', gap: '5px'}}>
@@ -1048,10 +1048,10 @@ export default function EnterpriseFounderHub({ params }) {
                                    </button>
                                  )}
                               </td>
-                              <td style={{padding:'20px', color: e.category === 'MODAL_INVESTASI' ? '#00ff88' : '#ff4444', fontWeight:'900', fontSize:'22px'}}>
+                              <td style={{padding:'15px 20px', color: e.category === 'MODAL_INVESTASI' ? '#00ff88' : '#ff4444', fontWeight:'900', fontSize:'20px', whiteSpace: 'nowrap', verticalAlign: 'middle'}}>
                                  {e.category === 'MODAL_INVESTASI' ? '+' : '-'} Rp {Math.abs(e.amount).toLocaleString()}
                               </td>
-                              <td style={{padding:'20px'}}>
+                              <td style={{padding:'15px 20px', whiteSpace: 'nowrap', verticalAlign: 'middle'}}>
                                  {!hiddenMenus.includes("fin_delete_ops") && (
                                    <button onClick={() => handleOmniAction("fin_delete_ops", () => deleteExpense(e.id))} style={{background:'rgba(255,68,68,0.1)', border:'1px solid #ff4444', padding:'12px', borderRadius:'15px', color:'#ff4444', cursor:'pointer'}} title="Hapus (memerlukan sandi founder)">
                                      <Trash2 size={16}/>
@@ -1138,7 +1138,7 @@ export default function EnterpriseFounderHub({ params }) {
             </div>
 
             {/* TABEL PEMASUKAN POS */}
-            <div style={{ background: cBg, padding: '30px', borderRadius: '30px', border: '1px solid #222', marginBottom: '25px' }}>
+             <div style={{ background: cBg, padding: '30px', borderRadius: '30px', border: '1px solid #222', marginBottom: '25px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
                 <p style={{ margin: 0, fontSize: '13px', color: '#FFD700', fontWeight: '900', textTransform: 'uppercase' }}>📋 Pemasukan Transaksi POS ({posRes.length})</p>
                 <span style={{ background: 'rgba(255,215,0,0.1)', border: '1px solid rgba(255,215,0,0.3)', color: '#FFD700', fontSize: '13px', fontWeight: '900', padding: '6px 16px', borderRadius: '20px' }}>Total: Rp {totalPosIn.toLocaleString()}</span>
@@ -1147,13 +1147,13 @@ export default function EnterpriseFounderHub({ params }) {
                 <table style={{ width: '100%', minWidth: '900px', borderCollapse: 'collapse', fontSize: '12px' }}>
                   <thead>
                     <tr style={{ background: '#000', borderBottom: '2px solid #FFD70033' }}>
-                      <th style={{ padding: '14px 16px', color: '#FFD700', textAlign: 'left', fontWeight: '900' }}>Tanggal</th>
-                      <th style={{ padding: '14px 16px', color: '#FFD700', textAlign: 'left', fontWeight: '900' }}>Jam</th>
-                      <th style={{ padding: '14px 16px', color: '#FFD700', textAlign: 'left', fontWeight: '900' }}>Cabang</th>
-                      <th style={{ padding: '14px 16px', color: '#FFD700', textAlign: 'left', fontWeight: '900' }}>Customer</th>
-                      <th style={{ padding: '14px 16px', color: '#FFD700', textAlign: 'left', fontWeight: '900' }}>Layanan</th>
-                      <th style={{ padding: '14px 16px', color: '#FFD700', textAlign: 'center', fontWeight: '900' }}>Metode</th>
-                      <th style={{ padding: '14px 16px', color: '#FFD700', textAlign: 'right', fontWeight: '900' }}>Nominal</th>
+                      <th style={{ padding: '14px 16px', color: '#FFD700', textAlign: 'left', fontWeight: '900', whiteSpace: 'nowrap' }}>Tanggal</th>
+                      <th style={{ padding: '14px 16px', color: '#FFD700', textAlign: 'left', fontWeight: '900', whiteSpace: 'nowrap' }}>Jam</th>
+                      <th style={{ padding: '14px 16px', color: '#FFD700', textAlign: 'left', fontWeight: '900', whiteSpace: 'nowrap' }}>Cabang</th>
+                      <th style={{ padding: '14px 16px', color: '#FFD700', textAlign: 'left', fontWeight: '900', whiteSpace: 'nowrap' }}>Customer</th>
+                      <th style={{ padding: '14px 16px', color: '#FFD700', textAlign: 'left', fontWeight: '900', whiteSpace: 'nowrap' }}>Layanan</th>
+                      <th style={{ padding: '14px 16px', color: '#FFD700', textAlign: 'center', fontWeight: '900', whiteSpace: 'nowrap' }}>Metode</th>
+                      <th style={{ padding: '14px 16px', color: '#FFD700', textAlign: 'right', fontWeight: '900', whiteSpace: 'nowrap' }}>Nominal</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1161,15 +1161,15 @@ export default function EnterpriseFounderHub({ params }) {
                       <tr><td colSpan={7} style={{ textAlign: 'center', padding: '40px', color: '#444' }}>Tidak ada transaksi masuk untuk filter ini.</td></tr>
                     ) : posRes.slice(0, 100).map((r, i) => (
                       <tr key={r.id || i} style={{ borderBottom: '1px solid #1a1a1a' }}>
-                        <td style={{ padding: '14px 16px', color: '#aaa', fontWeight: 'bold' }}>{r.booking_date}</td>
-                        <td style={{ padding: '14px 16px', color: '#666' }}>{r.booking_time ? r.booking_time.substring(0, 5) : '—'}</td>
-                        <td style={{ padding: '14px 16px' }}><span style={{ background: '#000', border: '1px solid #222', padding: '4px 10px', borderRadius: '8px', fontSize: '10px', color: '#888' }}>{branchesDict[r.business_slug] || r.business_slug}</span></td>
-                        <td style={{ padding: '14px 16px', color: 'white', fontWeight: 'bold' }}>{r.customer_name || 'Walk-In'}</td>
-                        <td style={{ padding: '14px 16px', color: '#aaa', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.service_name || '—'}</td>
-                        <td style={{ padding: '14px 16px', textAlign: 'center' }}>
-                          <span style={{ background: `${methodColors[r.payment_method] || '#888'}15`, border: `1px solid ${methodColors[r.payment_method] || '#888'}33`, color: methodColors[r.payment_method] || '#aaa', padding: '4px 10px', borderRadius: '8px', fontSize: '10px', fontWeight: '900' }}>{r.payment_method || 'CASH'}</span>
+                        <td style={{ padding: '14px 16px', color: '#aaa', fontWeight: 'bold', whiteSpace: 'nowrap', verticalAlign: 'middle' }}>{r.booking_date}</td>
+                        <td style={{ padding: '14px 16px', color: '#666', whiteSpace: 'nowrap', verticalAlign: 'middle' }}>{r.booking_time ? r.booking_time.substring(0, 5) : '—'}</td>
+                        <td style={{ padding: '14px 16px', whiteSpace: 'nowrap', verticalAlign: 'middle' }}><span style={{ background: '#000', border: '1px solid #222', padding: '4px 10px', borderRadius: '8px', fontSize: '10px', color: '#888' }}>{branchesDict[r.business_slug] || r.business_slug}</span></td>
+                        <td style={{ padding: '14px 16px', color: 'white', fontWeight: 'bold', whiteSpace: 'nowrap', verticalAlign: 'middle' }}>{r.customer_name || 'Walk-In'}</td>
+                        <td style={{ padding: '14px 16px', color: '#aaa', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'middle' }}>{r.service_name || '—'}</td>
+                        <td style={{ padding: '14px 16px', textAlign: 'center', whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
+                          <span style={{ background: `${methodColors[r.payment_method] || '#888'}15`, border: `1px solid ${methodColors[r.payment_method] || '#888'}33`, color: methodColors[r.payment_method] || '#aaa', padding: '4px 10px', borderRadius: '8px', fontSize: '10px', fontWeight: '900', display: 'inline-block' }}>{r.payment_method || 'CASH'}</span>
                         </td>
-                        <td style={{ padding: '14px 16px', color: '#FFD700', fontWeight: '900', textAlign: 'right' }}>Rp {(r.total_price || 0).toLocaleString()}</td>
+                        <td style={{ padding: '14px 16px', color: '#FFD700', fontWeight: '900', textAlign: 'right', whiteSpace: 'nowrap', verticalAlign: 'middle' }}>Rp {(r.total_price || 0).toLocaleString()}</td>
                       </tr>
                     ))}
                     {posRes.length > 100 && <tr><td colSpan={7} style={{ textAlign: 'center', padding: '14px', color: '#555', fontSize: '11px' }}>... dan {posRes.length - 100} transaksi lainnya. Gunakan filter tanggal untuk mempersempit.</td></tr>}
@@ -1179,7 +1179,7 @@ export default function EnterpriseFounderHub({ params }) {
             </div>
 
             {/* TABEL PENGELUARAN OPERASIONAL */}
-            <div style={{ background: cBg, padding: '30px', borderRadius: '30px', border: '1px solid rgba(255,68,68,0.2)', marginBottom: '25px' }}>
+             <div style={{ background: cBg, padding: '30px', borderRadius: '30px', border: '1px solid rgba(255,68,68,0.2)', marginBottom: '25px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
                 <p style={{ margin: 0, fontSize: '13px', color: '#ff4444', fontWeight: '900', textTransform: 'uppercase' }}>🧾 Pengeluaran Operasional dari Kasir ({posOpsExp.length})</p>
                 <span style={{ background: 'rgba(255,68,68,0.1)', border: '1px solid rgba(255,68,68,0.3)', color: '#ff4444', fontSize: '13px', fontWeight: '900', padding: '6px 16px', borderRadius: '20px' }}>- Rp {totalOpsOut.toLocaleString()}</span>
@@ -1188,12 +1188,12 @@ export default function EnterpriseFounderHub({ params }) {
                 <table style={{ width: '100%', minWidth: '800px', borderCollapse: 'collapse', fontSize: '12px' }}>
                   <thead>
                     <tr style={{ background: '#000', borderBottom: '2px solid rgba(255,68,68,0.2)' }}>
-                      <th style={{ padding: '14px 16px', color: '#ff4444', textAlign: 'left', fontWeight: '900' }}>Tanggal</th>
-                      <th style={{ padding: '14px 16px', color: '#ff4444', textAlign: 'left', fontWeight: '900' }}>Cabang</th>
-                      <th style={{ padding: '14px 16px', color: '#ff4444', textAlign: 'left', fontWeight: '900' }}>Kategori</th>
-                      <th style={{ padding: '14px 16px', color: '#ff4444', textAlign: 'left', fontWeight: '900' }}>Keterangan & PIC</th>
-                      <th style={{ padding: '14px 16px', color: '#ff4444', textAlign: 'right', fontWeight: '900' }}>Nominal</th>
-                      <th style={{ padding: '14px 16px', color: '#ff4444', textAlign: 'center', fontWeight: '900' }}>Bukti</th>
+                      <th style={{ padding: '14px 16px', color: '#ff4444', textAlign: 'left', fontWeight: '900', whiteSpace: 'nowrap' }}>Tanggal</th>
+                      <th style={{ padding: '14px 16px', color: '#ff4444', textAlign: 'left', fontWeight: '900', whiteSpace: 'nowrap' }}>Cabang</th>
+                      <th style={{ padding: '14px 16px', color: '#ff4444', textAlign: 'left', fontWeight: '900', whiteSpace: 'nowrap' }}>Kategori</th>
+                      <th style={{ padding: '14px 16px', color: '#ff4444', textAlign: 'left', fontWeight: '900', whiteSpace: 'nowrap' }}>Keterangan & PIC</th>
+                      <th style={{ padding: '14px 16px', color: '#ff4444', textAlign: 'right', fontWeight: '900', whiteSpace: 'nowrap' }}>Nominal</th>
+                      <th style={{ padding: '14px 16px', color: '#ff4444', textAlign: 'center', fontWeight: '900', whiteSpace: 'nowrap' }}>Bukti</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1201,15 +1201,15 @@ export default function EnterpriseFounderHub({ params }) {
                       <tr><td colSpan={6} style={{ textAlign: 'center', padding: '40px', color: '#444' }}>Tidak ada pengeluaran operasional untuk filter ini.</td></tr>
                     ) : posOpsExp.map((e, i) => (
                       <tr key={e.id || i} style={{ borderBottom: '1px solid #1a1a1a' }}>
-                        <td style={{ padding: '14px 16px', color: '#aaa', fontWeight: 'bold' }}>{e.expense_date}</td>
-                        <td style={{ padding: '14px 16px' }}><span style={{ background: '#000', border: '1px solid #222', padding: '4px 10px', borderRadius: '8px', fontSize: '10px', color: '#888' }}>{e.branch_slug === 'ALL_BRANCHES' ? 'HQ/PUSAT' : (branchesDict[e.branch_slug] || e.branch_slug)}</span></td>
-                        <td style={{ padding: '14px 16px' }}><span style={{ background: 'rgba(255,68,68,0.08)', border: '1px solid rgba(255,68,68,0.2)', color: '#ff4444', padding: '4px 10px', borderRadius: '8px', fontSize: '10px', fontWeight: '900' }}>{e.category}</span></td>
-                        <td style={{ padding: '14px 16px', color: '#aaa', maxWidth: '250px' }}>
+                        <td style={{ padding: '14px 16px', color: '#aaa', fontWeight: 'bold', whiteSpace: 'nowrap', verticalAlign: 'middle' }}>{e.expense_date}</td>
+                        <td style={{ padding: '14px 16px', whiteSpace: 'nowrap', verticalAlign: 'middle' }}><span style={{ background: '#000', border: '1px solid #222', padding: '4px 10px', borderRadius: '8px', fontSize: '10px', color: '#888' }}>{e.branch_slug === 'ALL_BRANCHES' ? 'HQ/PUSAT' : (branchesDict[e.branch_slug] || e.branch_slug)}</span></td>
+                        <td style={{ padding: '14px 16px', whiteSpace: 'nowrap', verticalAlign: 'middle' }}><span style={{ background: 'rgba(255,68,68,0.08)', border: '1px solid rgba(255,68,68,0.2)', color: '#ff4444', padding: '4px 10px', borderRadius: '8px', fontSize: '10px', fontWeight: '900', display: 'inline-block' }}>{e.category}</span></td>
+                        <td style={{ padding: '14px 16px', color: '#aaa', maxWidth: '250px', verticalAlign: 'middle' }}>
                           <p style={{ margin: '0 0 3px', lineHeight: '1.4' }}>{e.description || '—'}</p>
                           {e.pic && <span style={{ fontSize: '10px', color: '#555' }}>PIC: {e.pic}</span>}
                         </td>
-                        <td style={{ padding: '14px 16px', color: '#ff4444', fontWeight: '900', textAlign: 'right', fontSize: '15px' }}>- Rp {Math.abs(parseInt(e.amount) || 0).toLocaleString()}</td>
-                        <td style={{ padding: '14px 16px', textAlign: 'center' }}>
+                        <td style={{ padding: '14px 16px', color: '#ff4444', fontWeight: '900', textAlign: 'right', fontSize: '15px', whiteSpace: 'nowrap', verticalAlign: 'middle' }}>- Rp {Math.abs(parseInt(e.amount) || 0).toLocaleString()}</td>
+                        <td style={{ padding: '14px 16px', textAlign: 'center', whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
                           {e.receipt_url ? <button onClick={() => setProofModal(e.receipt_url)} style={{ background: 'transparent', border: '1px solid #333', color: 'white', padding: '6px 12px', borderRadius: '8px', fontSize: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px', margin: '0 auto' }}><FileText size={12}/> BUKTI</button> : <span style={{ color: '#333', fontSize: '11px' }}>—</span>}
                         </td>
                       </tr>
@@ -1229,12 +1229,12 @@ export default function EnterpriseFounderHub({ params }) {
                 <table style={{ width: '100%', minWidth: '800px', borderCollapse: 'collapse', fontSize: '12px' }}>
                   <thead>
                     <tr style={{ background: '#000', borderBottom: '2px solid rgba(249,115,22,0.2)' }}>
-                      <th style={{ padding: '14px 16px', color: '#f97316', textAlign: 'left', fontWeight: '900' }}>Tanggal</th>
-                      <th style={{ padding: '14px 16px', color: '#f97316', textAlign: 'left', fontWeight: '900' }}>Karyawan</th>
-                      <th style={{ padding: '14px 16px', color: '#f97316', textAlign: 'center', fontWeight: '900' }}>Metode</th>
-                      <th style={{ padding: '14px 16px', color: '#f97316', textAlign: 'center', fontWeight: '900' }}>Status</th>
-                      <th style={{ padding: '14px 16px', color: '#f97316', textAlign: 'left', fontWeight: '900' }}>Keterangan</th>
-                      <th style={{ padding: '14px 16px', color: '#f97316', textAlign: 'right', fontWeight: '900' }}>Nominal</th>
+                      <th style={{ padding: '14px 16px', color: '#f97316', textAlign: 'left', fontWeight: '900', whiteSpace: 'nowrap' }}>Tanggal</th>
+                      <th style={{ padding: '14px 16px', color: '#f97316', textAlign: 'left', fontWeight: '900', whiteSpace: 'nowrap' }}>Karyawan</th>
+                      <th style={{ padding: '14px 16px', color: '#f97316', textAlign: 'center', fontWeight: '900', whiteSpace: 'nowrap' }}>Metode</th>
+                      <th style={{ padding: '14px 16px', color: '#f97316', textAlign: 'center', fontWeight: '900', whiteSpace: 'nowrap' }}>Status</th>
+                      <th style={{ padding: '14px 16px', color: '#f97316', textAlign: 'left', fontWeight: '900', whiteSpace: 'nowrap' }}>Keterangan</th>
+                      <th style={{ padding: '14px 16px', color: '#f97316', textAlign: 'right', fontWeight: '900', whiteSpace: 'nowrap' }}>Nominal</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1250,18 +1250,18 @@ export default function EnterpriseFounderHub({ params }) {
                       const cleanDesc = (e.description || '').replace(/^\[[^\]]+\]\s*/, '').replace(/\[EMP:\s*[^\]]+\]\s*/i, '').replace(' [OUTSTANDING]', '').replace(/\[LUNAS:[^\]]+\]/, '').trim();
                       return (
                         <tr key={e.id || i} style={{ borderBottom: '1px solid #1a1a1a' }}>
-                          <td style={{ padding: '14px 16px', color: '#aaa', fontWeight: 'bold' }}>{e.expense_date}</td>
-                          <td style={{ padding: '14px 16px', color: 'white', fontWeight: '900' }}>👤 {empName}</td>
-                          <td style={{ padding: '14px 16px', textAlign: 'center' }}>
-                            <span style={{ background: isBon ? 'rgba(239,68,68,0.1)' : 'rgba(59,130,246,0.1)', border: `1px solid ${isBon ? 'rgba(239,68,68,0.3)' : 'rgba(59,130,246,0.3)'}`, color: isBon ? '#ef4444' : '#3b82f6', padding: '4px 10px', borderRadius: '8px', fontSize: '10px', fontWeight: '900' }}>{method}</span>
+                          <td style={{ padding: '14px 16px', color: '#aaa', fontWeight: 'bold', whiteSpace: 'nowrap', verticalAlign: 'middle' }}>{e.expense_date}</td>
+                          <td style={{ padding: '14px 16px', color: 'white', fontWeight: '900', whiteSpace: 'nowrap', verticalAlign: 'middle' }}>👤 {empName}</td>
+                          <td style={{ padding: '14px 16px', textAlign: 'center', whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
+                            <span style={{ background: isBon ? 'rgba(239,68,68,0.1)' : 'rgba(59,130,246,0.1)', border: `1px solid ${isBon ? 'rgba(239,68,68,0.3)' : 'rgba(59,130,246,0.3)'}`, color: isBon ? '#ef4444' : '#3b82f6', padding: '4px 10px', borderRadius: '8px', fontSize: '10px', fontWeight: '900', display: 'inline-block' }}>{method}</span>
                           </td>
-                          <td style={{ padding: '14px 16px', textAlign: 'center' }}>
+                          <td style={{ padding: '14px 16px', textAlign: 'center', whiteSpace: 'nowrap', verticalAlign: 'middle' }}>
                             {isBon ? (
-                              <span style={{ background: isOutstanding ? 'rgba(234,179,8,0.1)' : 'rgba(34,197,94,0.1)', border: `1px solid ${isOutstanding ? 'rgba(234,179,8,0.3)' : 'rgba(34,197,94,0.3)'}`, color: isOutstanding ? '#eab308' : '#22c55e', padding: '4px 10px', borderRadius: '8px', fontSize: '10px', fontWeight: '900' }}>{isOutstanding ? '🔴 OUTSTANDING' : '✅ LUNAS'}</span>
-                            ) : <span style={{ color: '#22c55e', fontSize: '11px', fontWeight: '900' }}>✅ SELESAI</span>}
+                              <span style={{ background: isOutstanding ? 'rgba(234,179,8,0.1)' : 'rgba(34,197,94,0.1)', border: `1px solid ${isOutstanding ? 'rgba(234,179,8,0.3)' : 'rgba(34,197,94,0.3)'}`, color: isOutstanding ? '#eab308' : '#22c55e', padding: '4px 10px', borderRadius: '8px', fontSize: '10px', fontWeight: '900', display: 'inline-block' }}>{isOutstanding ? 'OUTSTANDING' : 'LUNAS'}</span>
+                            ) : <span style={{ color: '#22c55e', fontSize: '11px', fontWeight: '900' }}>SELESAI</span>}
                           </td>
-                          <td style={{ padding: '14px 16px', color: '#aaa', maxWidth: '200px' }}>{cleanDesc || '—'}</td>
-                          <td style={{ padding: '14px 16px', color: '#f97316', fontWeight: '900', textAlign: 'right', fontSize: '15px' }}>- Rp {Math.abs(parseInt(e.amount) || 0).toLocaleString()}</td>
+                          <td style={{ padding: '14px 16px', color: '#aaa', maxWidth: '200px', verticalAlign: 'middle' }}>{cleanDesc || '—'}</td>
+                          <td style={{ padding: '14px 16px', color: '#f97316', fontWeight: '900', textAlign: 'right', fontSize: '15px', whiteSpace: 'nowrap', verticalAlign: 'middle' }}>- Rp {Math.abs(parseInt(e.amount) || 0).toLocaleString()}</td>
                         </tr>
                       );
                     })}
