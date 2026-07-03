@@ -995,9 +995,23 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
       if (field === "portfolio_media" && index !== null) {
         updateArr("kapsters", index, "portfolio_media", [...(data.kapsters[index].portfolio_media || []), url.publicUrl]);
       } else if (table === "prefs") {
+        // ✅ FIX: Langsung persist ke DB agar tidak hilang saat halaman di-refresh
         setData((prev) => ({ ...prev, prefs: { ...prev.prefs, [field]: url.publicUrl } }));
+        const { error: dbErr } = await supabase
+          .from("studio_preferences")
+          .upsert({ business_slug: params.slug, [field]: url.publicUrl }, { onConflict: "business_slug" });
+        if (dbErr) {
+          alert(`[PERINGATAN] Gambar terupload ke storage, namun GAGAL tersimpan ke database: ${dbErr.message}\nTekan SIMPAN SEMUA untuk mencoba lagi.`);
+        }
       } else if (table === "studio_wallets") {
+        // ✅ FIX: Langsung persist ke DB agar tidak hilang saat halaman di-refresh
         setData((prev) => ({ ...prev, wallet: { ...prev.wallet, [field]: url.publicUrl } }));
+        const { error: dbErr } = await supabase
+          .from("studio_wallets")
+          .upsert({ business_slug: params.slug, [field]: url.publicUrl }, { onConflict: "business_slug" });
+        if (dbErr) {
+          alert(`[PERINGATAN] QR terupload ke storage, namun GAGAL tersimpan ke database: ${dbErr.message}\nTekan SIMPAN SEMUA untuk mencoba lagi.`);
+        }
       } else if (table === "studio_collections" && index !== null) {
         updateArr("collections", index, field, url.publicUrl);
       } else if (table === "studio_academy" && index !== null) {
@@ -1013,6 +1027,7 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
       setLoading(false);
     }
   };
+
 
   const handleManualProofUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
