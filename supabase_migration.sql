@@ -321,6 +321,8 @@ ALTER TABLE public.studio_settings ADD COLUMN IF NOT EXISTS smtp_email TEXT;
 ALTER TABLE public.studio_settings ADD COLUMN IF NOT EXISTS smtp_password TEXT;
 ALTER TABLE public.studio_settings ADD COLUMN IF NOT EXISTS email_notif TEXT;
 ALTER TABLE public.studio_settings ADD COLUMN IF NOT EXISTS whatsapp_notif TEXT;
+ALTER TABLE public.studio_settings ADD COLUMN IF NOT EXISTS ig_username TEXT;
+ALTER TABLE public.studio_settings ADD COLUMN IF NOT EXISTS tiktok_username TEXT;
 ALTER TABLE public.studio_settings ADD COLUMN IF NOT EXISTS receipt_notes TEXT;
 ALTER TABLE public.studio_settings ADD COLUMN IF NOT EXISTS maps_url TEXT;
 ALTER TABLE public.studio_settings ADD COLUMN IF NOT EXISTS yt_url TEXT;
@@ -336,6 +338,20 @@ ALTER TABLE public.studio_settings ADD COLUMN IF NOT EXISTS table_count INTEGER 
 ALTER TABLE public.studio_settings ADD COLUMN IF NOT EXISTS tagline TEXT;
 ALTER TABLE public.studio_settings ADD COLUMN IF NOT EXISTS sub_tagline TEXT;
 ALTER TABLE public.studio_settings ADD COLUMN IF NOT EXISTS whatsapp TEXT;
+
+-- Safe additions for pre-existing kapsters table
+ALTER TABLE public.kapsters ADD COLUMN IF NOT EXISTS ig_username TEXT;
+ALTER TABLE public.kapsters ADD COLUMN IF NOT EXISTS tiktok_username TEXT;
+ALTER TABLE public.kapsters ADD COLUMN IF NOT EXISTS whatsapp_staff TEXT;
+ALTER TABLE public.kapsters ADD COLUMN IF NOT EXISTS email_staff TEXT;
+ALTER TABLE public.kapsters ADD COLUMN IF NOT EXISTS portfolio_media JSONB DEFAULT '[]'::jsonb;
+ALTER TABLE public.kapsters ADD COLUMN IF NOT EXISTS service_commissions JSONB DEFAULT '{}'::jsonb;
+ALTER TABLE public.kapsters ADD COLUMN IF NOT EXISTS commission_rate NUMERIC DEFAULT 50;
+ALTER TABLE public.kapsters ADD COLUMN IF NOT EXISTS break_start TEXT;
+ALTER TABLE public.kapsters ADD COLUMN IF NOT EXISTS break_end TEXT;
+ALTER TABLE public.kapsters ADD COLUMN IF NOT EXISTS off_days JSONB DEFAULT '[]'::jsonb;
+ALTER TABLE public.kapsters ADD COLUMN IF NOT EXISTS kasbon_balance NUMERIC DEFAULT 0;
+ALTER TABLE public.kapsters ADD COLUMN IF NOT EXISTS is_available BOOLEAN DEFAULT true;
 
 -- Safe additions for pre-existing studio_preferences
 ALTER TABLE public.studio_preferences ADD COLUMN IF NOT EXISTS open_time TEXT DEFAULT '10:00';
@@ -361,6 +377,21 @@ ALTER TABLE public.studio_preferences ADD COLUMN IF NOT EXISTS logo_size TEXT;
 ALTER TABLE public.studio_preferences ADD COLUMN IF NOT EXISTS bg_image_url TEXT;
 ALTER TABLE public.studio_preferences ADD COLUMN IF NOT EXISTS bg_sound_url TEXT;
 ALTER TABLE public.studio_preferences ADD COLUMN IF NOT EXISTS fnb_product_categories TEXT[];
+
+-- Ensure UNIQUE constraints exist on business_slug for upsert operations
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'studio_settings_business_slug_key') THEN
+        ALTER TABLE public.studio_settings ADD CONSTRAINT studio_settings_business_slug_key UNIQUE (business_slug);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'studio_preferences_business_slug_key') THEN
+        ALTER TABLE public.studio_preferences ADD CONSTRAINT studio_preferences_business_slug_key UNIQUE (business_slug);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'studio_wallets_business_slug_key') THEN
+        ALTER TABLE public.studio_wallets ADD CONSTRAINT studio_wallets_business_slug_key UNIQUE (business_slug);
+    END IF;
+END
+$$;
 
 -- ============================================================
 -- PART 3: ROW LEVEL SECURITY & ACCESS POLICIES

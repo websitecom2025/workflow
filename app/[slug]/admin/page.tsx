@@ -64,6 +64,9 @@ const ROLE_OPTIONS: Record<string, string[]> = {
   consulting: ['Konsultan Senior', 'Konsultan Junior', 'Asisten', 'Admin', 'Manager'],
   rental:     ['Admin', 'Supir', 'Teknisi', 'Kasir', 'Supervisor', 'Manager'],
   cleaning:   ['Teknisi Cuci', 'Penerima Barang', 'Kasir', 'Admin', 'Manager'],
+  hotel:      ['Receptionist', 'Housekeeper', 'Chef / Kitchen Staff', 'F&B Server', 'Bellboy', 'Manager'],
+  gadget:     ['Teknisi', 'Sales / SPG', 'Stock Keeper', 'Cashier', 'Store Manager'],
+  vape:       ['Vaporista', 'Store Assistant', 'Cashier', 'Manager'],
   surfing:    ['Surf Coach', 'Surf Guide', 'Store Keeper', 'Cashier', 'Admin', 'Manager'],
 };
 
@@ -3160,9 +3163,20 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
             )}
 
             <button className="btn-gold-min" style={{ marginBottom: "20px", background: pColor, color: "black" }} onClick={async () => {
-              const defaultRole = ROLE_OPTIONS[data.settings?.business_type || 'barbershop']?.[0] ?? 'Kapster';
-              await supabase.from("kapsters").insert([{ name: "New Personnel", business_slug: params.slug, portfolio_media: [], off_days: [], service_commissions: { __role: defaultRole } }]);
-              loadAll();
+              const bt = data.settings?.business_type || 'barbershop';
+              const defaultRole = ROLE_OPTIONS[bt]?.[0] ?? 'Staff';
+              const { error } = await supabase.from("kapsters").insert([{
+                name: "New Personnel",
+                business_slug: params.slug,
+                portfolio_media: [],
+                off_days: [],
+                service_commissions: { __role: defaultRole }
+              }]);
+              if (error) {
+                alert("[CRITICAL ERROR] Gagal menambahkan personel: " + error.message);
+              } else {
+                loadAll();
+              }
             }}>
               + ADD NEW PERSONNEL
             </button>
