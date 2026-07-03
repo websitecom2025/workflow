@@ -354,6 +354,7 @@ ALTER TABLE public.kapsters ADD COLUMN IF NOT EXISTS kasbon_balance NUMERIC DEFA
 ALTER TABLE public.kapsters ADD COLUMN IF NOT EXISTS is_available BOOLEAN DEFAULT true;
 
 -- Safe additions for pre-existing products_store
+ALTER TABLE public.products_store ADD COLUMN IF NOT EXISTS price NUMERIC DEFAULT 0;
 ALTER TABLE public.products_store ADD COLUMN IF NOT EXISTS discount_pct NUMERIC DEFAULT 0;
 ALTER TABLE public.products_store ADD COLUMN IF NOT EXISTS base_price NUMERIC DEFAULT 0;
 ALTER TABLE public.products_store ADD COLUMN IF NOT EXISTS has_variants BOOLEAN DEFAULT false;
@@ -367,6 +368,7 @@ ALTER TABLE public.products_store ADD COLUMN IF NOT EXISTS image_url TEXT;
 ALTER TABLE public.products_store ADD COLUMN IF NOT EXISTS category TEXT;
 
 -- Safe additions for pre-existing studio_services
+ALTER TABLE public.studio_services ADD COLUMN IF NOT EXISTS price NUMERIC DEFAULT 0;
 ALTER TABLE public.studio_services ADD COLUMN IF NOT EXISTS duration_minutes INTEGER DEFAULT 45;
 ALTER TABLE public.studio_services ADD COLUMN IF NOT EXISTS disabled_kapsters JSONB DEFAULT '[]'::jsonb;
 ALTER TABLE public.studio_services ADD COLUMN IF NOT EXISTS kapster_prices JSONB DEFAULT '{}'::jsonb;
