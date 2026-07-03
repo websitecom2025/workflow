@@ -107,7 +107,7 @@ export default function AdminVapePage({ params, settings }: AdminVapePageProps) 
         customer_phone: editingTasting.customer_phone,
         nicotine_strength: editingTasting.nicotine_strength,
         sweetness_pref: editingTasting.sweetness_pref,
-        cooling_pref: editing_tasting?.cooling_pref || editingTasting.cooling_pref,
+        cooling_pref: editingTasting.cooling_pref,
         throat_hit_pref: editingTasting.throat_hit_pref,
         preferred_flavor_profiles: profiles
       }).eq("id", editingTasting.id);
@@ -243,7 +243,7 @@ export default function AdminVapePage({ params, settings }: AdminVapePageProps) 
             </div>
 
             {/* Flavor Profile Demand statistics */}
-            <div style={{ background: '#1e1b4b', border: '1px solid #312e81', borderRadius: '24px', padding: '25px', display: 'flex', flexDirection: 'column', justifyBetween: 'center' }}>
+            <div style={{ background: '#1e1b4b', border: '1px solid #312e81', borderRadius: '24px', padding: '25px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
               <h3 style={{ fontSize: '16px', fontWeight: 800, color: '#c084fc', marginBottom: '15px' }}><Sparkles size={18} style={{ verticalAlign: 'middle', marginRight: '5px' }} /> PREFERENSI RASA POPULER</h3>
               <p style={{ fontSize: '12px', color: '#d8b4fe', lineHeight: 1.6 }}>Rata-rata preferensi liquid yang dicatat oleh pelanggan saat melakukan tasting test di Vapor Bar.</p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '15px', marginTop: '20px' }}>
