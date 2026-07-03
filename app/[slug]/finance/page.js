@@ -837,10 +837,24 @@ export default function EnterpriseFounderHub({ params }) {
                                 <b style={{fontSize:'16px', color:'white', textTransform: 'uppercase'}}>{stat.name}</b><br/>
                                 <span style={{color:'#666', fontSize:'11px', fontFamily: 'monospace'}}>{slug}</span>
                               </td>
-                              <td style={{padding:'25px', textAlign: 'center'}}>
-                                <span style={{background:'#222', color:'white', padding:'8px 18px', borderRadius:'12px', fontWeight: '900', fontSize: '14px'}}>
-                                  {stat.trx} <small style={{color: '#666'}}>Sls</small>
-                                </span>
+                              <td style={{padding:'25px', textAlign: 'center', minWidth: '130px'}}>
+                                 <span style={{
+                                   background: 'rgba(255,255,255,0.05)', 
+                                   color: 'white', 
+                                   padding: '8px 16px', 
+                                   borderRadius: '20px', 
+                                   fontWeight: '900', 
+                                   fontSize: '14px',
+                                   border: '1px solid rgba(255,255,255,0.08)',
+                                   display: 'inline-flex',
+                                   alignItems: 'center',
+                                   justifyContent: 'center',
+                                   gap: '5px',
+                                   whiteSpace: 'nowrap'
+                                 }}>
+                                   <span>{stat.trx}</span>
+                                   <span style={{color: '#888', fontSize: '9px', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.5px'}}>Sls</span>
+                                 </span>
                               </td>
                               <td style={{padding:'25px', color:'#00ff88', fontWeight:'bold', fontSize:'16px'}}>Rp {stat.gross.toLocaleString()}</td>
                               <td style={{padding:'25px', color:'#ff4444', fontWeight:'bold', fontSize:'16px'}}>Rp {totalBeban.toLocaleString()}</td>
