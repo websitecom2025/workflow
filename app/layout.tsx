@@ -1,3 +1,5 @@
+import "./globals.css";
+
 export const metadata = {
   title: 'Enterprise Studio Hub',
   description: 'The Ultimate SaaS Platform for Barbershop & Grooming',
