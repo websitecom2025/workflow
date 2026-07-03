@@ -914,5 +914,36 @@ BEGIN
 END
 $$;
 
+-- ============================================================
+-- PART 6: STORAGE BUCKETS & STORAGE RLS POLICIES
+-- ============================================================
+
+-- Ensure the 'portofolio' storage bucket exists and is set to public
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('portofolio', 'portofolio', true)
+ON CONFLICT (id) DO UPDATE SET public = true;
+
+-- Safe insertion of policies for storage.objects on the 'portofolio' bucket
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies WHERE tablename='objects' AND schemaname='storage' AND policyname='Public Select Access on portofolio'
+  ) THEN
+    CREATE POLICY "Public Select Access on portofolio" ON storage.objects FOR SELECT USING (bucket_id = 'portofolio');
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies WHERE tablename='objects' AND schemaname='storage' AND policyname='Public Insert Access on portofolio'
+  ) THEN
+    CREATE POLICY "Public Insert Access on portofolio" ON storage.objects FOR INSERT WITH CHECK (bucket_id = 'portofolio');
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies WHERE tablename='objects' AND schemaname='storage' AND policyname='Public Delete Access on portofolio'
+  ) THEN
+    CREATE POLICY "Public Delete Access on portofolio" ON storage.objects FOR DELETE USING (bucket_id = 'portofolio');
+  END IF;
+END $$;
+
 -- Force PostgREST schema cache reload in Supabase
 NOTIFY pgrst, 'reload schema';
