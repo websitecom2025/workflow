@@ -203,6 +203,13 @@ interface FinanceRecord {
   payment_method: string;
   total_price: number;
   proof_url?: string;
+  original_price?: number;
+  discount_pct?: number;
+  discount_type?: string;
+  discount_note?: string;
+  business_slug?: string;
+  notes?: string;
+  [key: string]: any;
 }
 
 interface ProductAddon {
@@ -2723,7 +2730,7 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
                             <b style={{ color: tColor, fontSize: "14px", textTransform: "uppercase", whiteSpace: "nowrap" }}>{kapster?.name || "-"}</b>
                           )} <br />
                           <span style={{ color: isProduct ? stColor : "#00ff88", fontSize: "12px" }}>{f.service_name}</span>
-                          {f.discount_pct > 0 && (
+                          {(f.discount_pct ?? 0) > 0 && (
                             <span style={{ 
                               marginLeft: '6px', 
                               background: f.discount_type === 'KAPSTER' ? '#ff4444' : '#0066cc', 
