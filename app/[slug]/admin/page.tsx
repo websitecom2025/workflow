@@ -991,34 +991,69 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
       if (uploadError) throw uploadError;
 
       const { data: url } = supabase.storage.from("portofolio").getPublicUrl(path);
+      const publicUrl = url.publicUrl;
 
       if (field === "portfolio_media" && index !== null) {
-        updateArr("kapsters", index, "portfolio_media", [...(data.kapsters[index].portfolio_media || []), url.publicUrl]);
+        // Portfolio media: append ke array bestehend
+        updateArr("kapsters", index, "portfolio_media", [...(data.kapsters[index].portfolio_media || []), publicUrl]);
+        // Langsung persist ke DB jika ada id
+        if (id) {
+          const currentPortfolio = [...(data.kapsters[index].portfolio_media || []), publicUrl];
+          await supabase.from("kapsters").update({ portfolio_media: currentPortfolio }).eq("id", id);
+        }
       } else if (table === "prefs") {
         // ✅ FIX: Langsung persist ke DB agar tidak hilang saat halaman di-refresh
-        setData((prev) => ({ ...prev, prefs: { ...prev.prefs, [field]: url.publicUrl } }));
+        setData((prev) => ({ ...prev, prefs: { ...prev.prefs, [field]: publicUrl } }));
         const { error: dbErr } = await supabase
           .from("studio_preferences")
-          .upsert({ business_slug: params.slug, [field]: url.publicUrl }, { onConflict: "business_slug" });
+          .upsert({ business_slug: params.slug, [field]: publicUrl }, { onConflict: "business_slug" });
         if (dbErr) {
           alert(`[PERINGATAN] Gambar terupload ke storage, namun GAGAL tersimpan ke database: ${dbErr.message}\nTekan SIMPAN SEMUA untuk mencoba lagi.`);
         }
       } else if (table === "studio_wallets") {
         // ✅ FIX: Langsung persist ke DB agar tidak hilang saat halaman di-refresh
-        setData((prev) => ({ ...prev, wallet: { ...prev.wallet, [field]: url.publicUrl } }));
+        setData((prev) => ({ ...prev, wallet: { ...prev.wallet, [field]: publicUrl } }));
         const { error: dbErr } = await supabase
           .from("studio_wallets")
-          .upsert({ business_slug: params.slug, [field]: url.publicUrl }, { onConflict: "business_slug" });
+          .upsert({ business_slug: params.slug, [field]: publicUrl }, { onConflict: "business_slug" });
         if (dbErr) {
           alert(`[PERINGATAN] QR terupload ke storage, namun GAGAL tersimpan ke database: ${dbErr.message}\nTekan SIMPAN SEMUA untuk mencoba lagi.`);
         }
       } else if (table === "studio_collections" && index !== null) {
-        updateArr("collections", index, field, url.publicUrl);
+        // ✅ FIX: Update state + langsung persist ke DB via id
+        updateArr("collections", index, field, publicUrl);
+        if (id) {
+          const { error: dbErr } = await supabase.from("studio_collections").update({ [field]: publicUrl }).eq("id", id);
+          if (dbErr) alert(`[PERINGATAN] Gambar koleksi terupload namun gagal disimpan: ${dbErr.message}`);
+        }
       } else if (table === "studio_academy" && index !== null) {
-        updateArr("academy", index, field, url.publicUrl);
+        // ✅ FIX: Update state + langsung persist ke DB via id
+        updateArr("academy", index, field, publicUrl);
+        if (id) {
+          const { error: dbErr } = await supabase.from("studio_academy").update({ [field]: publicUrl }).eq("id", id);
+          if (dbErr) alert(`[PERINGATAN] Gambar akademi terupload namun gagal disimpan: ${dbErr.message}`);
+        }
       } else if (index !== null) {
-        if (table === "kapsters") updateArr("kapsters", index, field, url.publicUrl);
-        if (table === "products_store") updateArr("products", index, field, url.publicUrl);
+        if (table === "kapsters") {
+          // ✅ FIX: Update state + LANGSUNG simpan profile_pic ke DB — bukan menunggu SIMPAN SEMUA
+          updateArr("kapsters", index, field, publicUrl);
+          if (id) {
+            const { error: dbErr } = await supabase.from("kapsters").update({ [field]: publicUrl }).eq("id", id);
+            if (dbErr) {
+              alert(`[PERINGATAN] Foto kapster terupload ke storage, namun GAGAL tersimpan ke database: ${dbErr.message}\nTekan SIMPAN SEMUA untuk mencoba lagi.`);
+            }
+          }
+        }
+        if (table === "products_store") {
+          // ✅ FIX: Update state + LANGSUNG simpan image_url ke DB — bukan menunggu SIMPAN SEMUA
+          updateArr("products", index, field, publicUrl);
+          if (id) {
+            const { error: dbErr } = await supabase.from("products_store").update({ [field]: publicUrl }).eq("id", id);
+            if (dbErr) {
+              alert(`[PERINGATAN] Foto produk terupload ke storage, namun GAGAL tersimpan ke database: ${dbErr.message}\nTekan SIMPAN SEMUA untuk mencoba lagi.`);
+            }
+          }
+        }
       }
     } catch (err: any) {
       alert("[GAGAL] UPLOAD GAMBAR DITOLAK: " + err.message);
@@ -1028,6 +1063,31 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
     }
   };
 
+  // ✅ HAPUS GAMBAR/FILE: Langsung clear dari state + DB secara instan
+  const deleteFile = async (table: string, field: string, id: string | null, stateSection: string, index: number | null = null) => {
+    if (!confirm(`Hapus ${field.replace(/_/g, ' ')} ini dari database?`)) return;
+    setLoading(true);
+    try {
+      if (table === 'studio_preferences') {
+        setData((prev) => ({ ...prev, prefs: { ...prev.prefs, [field]: null } }));
+        await supabase.from('studio_preferences').upsert({ business_slug: params.slug, [field]: null }, { onConflict: 'business_slug' });
+      } else if (table === 'studio_wallets') {
+        setData((prev) => ({ ...prev, wallet: { ...prev.wallet, [field]: null } }));
+        await supabase.from('studio_wallets').upsert({ business_slug: params.slug, [field]: null }, { onConflict: 'business_slug' });
+      } else if (id) {
+        if (table === 'kapsters' && index !== null) updateArr('kapsters', index, field, null);
+        if (table === 'products_store' && index !== null) updateArr('products', index, field, null);
+        if (table === 'studio_academy' && index !== null) updateArr('academy', index, field, null);
+        if (table === 'studio_collections' && index !== null) updateArr('collections', index, field, null);
+        const { error } = await supabase.from(table).update({ [field]: null }).eq('id', id);
+        if (error) throw error;
+      }
+    } catch (err: any) {
+      alert('[GAGAL] Hapus file: ' + err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleManualProofUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -3223,12 +3283,17 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
                 </div>
 
                 <div style={{ display: "flex", gap: "20px", marginBottom: "20px" }}>
-                  <div className="media-circle" style={{ width: 90, height: 90, background: "#222", borderRadius: "50%", position: "relative", overflow: "hidden", flexShrink: 0, border: `2px solid ${pColor}` }}>
-                    <img src={k.profile_pic || "https://via.placeholder.com/150"} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                    <label className="upload-icon" style={{ position: "absolute", bottom: 0, right: 0, left: 0, background: "rgba(0,0,0,0.6)", padding: "5px", cursor: "pointer", textAlign: "center" }}>
-                      <Camera size={16} color="white" />
-                      <input type="file" hidden onChange={(e) => uploadFile(e, k.id, "kapsters", "profile_pic", i)} />
-                    </label>
+                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "6px" }}>
+                    <div className="media-circle" style={{ width: 90, height: 90, background: "#222", borderRadius: "50%", position: "relative", overflow: "hidden", flexShrink: 0, border: `2px solid ${pColor}` }}>
+                      <img src={k.profile_pic || "https://via.placeholder.com/150"} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                      <label className="upload-icon" style={{ position: "absolute", bottom: 0, right: 0, left: 0, background: "rgba(0,0,0,0.6)", padding: "5px", cursor: "pointer", textAlign: "center" }}>
+                        <Camera size={16} color="white" />
+                        <input type="file" hidden onChange={(e) => uploadFile(e, k.id, "kapsters", "profile_pic", i)} />
+                      </label>
+                    </div>
+                    {k.profile_pic && (
+                      <button onClick={() => deleteFile('kapsters', 'profile_pic', k.id, 'kapsters', i)} style={{ background: 'transparent', border: 'none', color: '#ff4444', cursor: 'pointer', fontSize: '10px', display: 'flex', alignItems: 'center', gap: '3px', padding: 0 }}><Trash2 size={12}/> Hapus</button>
+                    )}
                   </div>
                   <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "10px" }}>
                     <input className="input-lux" style={{ padding: "12px", fontSize: "12px", margin: 0 }} placeholder="IG Username" value={k.ig_username || ""} onChange={(e) => updateArr("kapsters", i, "ig_username", e.target.value)} />
@@ -3513,9 +3578,14 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
             {data.products.map((p, i) => (
               <div key={p.id} className="lux-card" style={{ background: "rgba(0,0,0,0.5)", borderColor: "rgba(255,255,255,0.05)" }}>
                 <div style={{ display: "flex", gap: "20px", alignItems: "center" }}>
-                  <div style={{ width: 100, height: 100, background: "rgba(0,0,0,0.8)", borderRadius: "20px", position: "relative", overflow: "hidden", border: "2px dashed rgba(255,255,255,0.1)" }}>
-                    {p.image_url ? <img src={p.image_url} style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <Camera size={24} color={stColor} style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)" }} />}
-                    <label style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,0.4)", cursor: "pointer" }}><input type="file" hidden onChange={(e) => uploadFile(e, p.id, "products_store", "image_url", i)} /></label>
+                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "6px" }}>
+                    <div style={{ width: 100, height: 100, background: "rgba(0,0,0,0.8)", borderRadius: "20px", position: "relative", overflow: "hidden", border: "2px dashed rgba(255,255,255,0.1)" }}>
+                      {p.image_url ? <img src={p.image_url} style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <Camera size={24} color={stColor} style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)" }} />}
+                      <label style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,0.4)", cursor: "pointer" }}><input type="file" hidden onChange={(e) => uploadFile(e, p.id, "products_store", "image_url", i)} /></label>
+                    </div>
+                    {p.image_url && (
+                      <button onClick={() => deleteFile('products_store', 'image_url', p.id, 'products', i)} style={{ background: 'transparent', border: 'none', color: '#ff4444', cursor: 'pointer', fontSize: '10px', display: 'flex', alignItems: 'center', gap: '3px', padding: 0 }}><Trash2 size={12}/> Hapus</button>
+                    )}
                   </div>
                   <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "15px" }}>
                     <input className="input-lux" style={{ margin: 0, fontSize: "16px" }} placeholder="Nama Produk" value={p.name} onChange={(e) => updateArr("products", i, "name", e.target.value)} />
@@ -3927,9 +3997,14 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
             {data.academy.map((a, i) => (
               <div key={a.id} className="lux-card" style={{ background: "rgba(0,0,0,0.5)", padding: "20px", borderColor: "rgba(255,255,255,0.05)" }}>
                 <div style={{ display: "flex", gap: "15px", alignItems: "center", marginBottom: "15px" }}>
-                  <div style={{ width: 80, height: 100, background: "rgba(0,0,0,0.8)", borderRadius: "10px", position: "relative", overflow: "hidden", border: "1px dashed rgba(255,255,255,0.1)" }}>
-                    {a.image_url ? <img src={a.image_url} style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <GraduationCap size={20} color={stColor} style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)" }} />}
-                    <label style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,0.4)", cursor: "pointer" }}><input type="file" hidden onChange={(e) => uploadFile(e, a.id, "studio_academy", "image_url", i)} /></label>
+                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "6px" }}>
+                    <div style={{ width: 80, height: 100, background: "rgba(0,0,0,0.8)", borderRadius: "10px", position: "relative", overflow: "hidden", border: "1px dashed rgba(255,255,255,0.1)" }}>
+                      {a.image_url ? <img src={a.image_url} style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <GraduationCap size={20} color={stColor} style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)" }} />}
+                      <label style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,0.4)", cursor: "pointer" }}><input type="file" hidden onChange={(e) => uploadFile(e, a.id, "studio_academy", "image_url", i)} /></label>
+                    </div>
+                    {a.image_url && (
+                      <button onClick={() => deleteFile('studio_academy', 'image_url', a.id, 'academy', i)} style={{ background: 'transparent', border: 'none', color: '#ff4444', cursor: 'pointer', fontSize: '10px', display: 'flex', alignItems: 'center', gap: '3px', padding: 0 }}><Trash2 size={12}/> Hapus</button>
+                    )}
                   </div>
                   <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "10px" }}>
                     <input className="input-lux" style={{ margin: 0 }} placeholder="Nama Kelas" value={a.course_name} onChange={(e) => updateArr("academy", i, "course_name", e.target.value)} />
@@ -3962,9 +4037,14 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
             {data.collections.map((c, i) => (
               <div key={c.id} className="lux-card" style={{ background: "rgba(0,0,0,0.5)", padding: "20px", borderColor: "rgba(255,255,255,0.05)" }}>
                 <div style={{ display: "flex", gap: "15px", alignItems: "center" }}>
-                  <div style={{ width: 80, height: 100, background: "rgba(0,0,0,0.8)", borderRadius: "10px", position: "relative", overflow: "hidden", border: "1px dashed rgba(255,255,255,0.1)" }}>
-                    {c.image_url ? <img src={c.image_url} style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <ImageIcon size={20} color={stColor} style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)" }} />}
-                    <label style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,0.4)", cursor: "pointer" }}><input type="file" hidden onChange={(e) => uploadFile(e, c.id, "studio_collections", "image_url", i)} /></label>
+                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "6px" }}>
+                    <div style={{ width: 80, height: 100, background: "rgba(0,0,0,0.8)", borderRadius: "10px", position: "relative", overflow: "hidden", border: "1px dashed rgba(255,255,255,0.1)" }}>
+                      {c.image_url ? <img src={c.image_url} style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <ImageIcon size={20} color={stColor} style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)" }} />}
+                      <label style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,0.4)", cursor: "pointer" }}><input type="file" hidden onChange={(e) => uploadFile(e, c.id, "studio_collections", "image_url", i)} /></label>
+                    </div>
+                    {c.image_url && (
+                      <button onClick={() => deleteFile('studio_collections', 'image_url', c.id, 'collections', i)} style={{ background: 'transparent', border: 'none', color: '#ff4444', cursor: 'pointer', fontSize: '10px', display: 'flex', alignItems: 'center', gap: '3px', padding: 0 }}><Trash2 size={12}/> Hapus</button>
+                    )}
                   </div>
                   <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "10px" }}>
                     <input className="input-lux" style={{ margin: 0 }} placeholder="Nama Model (Ex: Mullet)" value={c.title} onChange={(e) => updateArr("collections", i, "title", e.target.value)} />
@@ -4010,9 +4090,17 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
             <div style={{ marginTop: "25px", background: "rgba(0,0,0,0.5)", padding: "25px", borderRadius: "20px", textAlign: "center", border: "1px dashed rgba(255,255,255,0.1)" }}>
               <p style={{ fontSize: "10px", color: pColor, marginBottom: "15px" }}>GAMBAR QRIS PEMBAYARAN</p>
               {data.wallet?.qr_url ? (
-                <div style={{ position: "relative", display: "inline-block" }}>
-                  <img src={data.wallet.qr_url} style={{ width: "100%", maxWidth: "250px", borderRadius: "20px", marginBottom: "15px" }} />
-                  <button onClick={() => setData({ ...data, wallet: { ...data.wallet, qr_url: "" } })} style={{ position: "absolute", top: -10, right: -10, background: "red", color: "white", border: "none", borderRadius: "50%", padding: "8px", cursor: "pointer" }}><X size={14} /></button>
+                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "10px" }}>
+                  <div style={{ position: "relative", display: "inline-block" }}>
+                    <img src={data.wallet.qr_url} style={{ width: "100%", maxWidth: "250px", borderRadius: "20px" }} />
+                  </div>
+                  <div style={{ display: "flex", gap: "10px" }}>
+                    <label className="btn-gold" style={{ background: "rgba(0,0,0,0.8)", color: "white", padding: "10px 20px", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px", border: "1px solid rgba(255,255,255,0.1)", fontSize: "12px" }}>
+                      <UploadCloud size={14}/> GANTI QR
+                      <input type="file" hidden onChange={(e) => uploadFile(e, null, "studio_wallets", "qr_url")} />
+                    </label>
+                    <button onClick={() => deleteFile('studio_wallets', 'qr_url', null, 'wallet')} style={{ background: "#330000", color: "#ff4444", border: "1px solid #ff4444", padding: "10px 20px", borderRadius: "30px", cursor: "pointer", fontWeight: "bold", fontSize: "12px", display: "inline-flex", alignItems: "center", gap: "6px" }}><Trash2 size={14}/> HAPUS QR</button>
+                  </div>
                 </div>
               ) : (
                 <label className="btn-gold" style={{ background: "rgba(0,0,0,0.8)", color: "white", padding: "15px", cursor: "pointer", display: "inline-block", border: "1px solid rgba(255,255,255,0.1)" }}>
@@ -4682,17 +4770,19 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
 
               <div>
                 <label style={{ fontSize: "10px", color: pColor, display: "block", marginBottom: "10px" }}><Camera size={12} style={{ verticalAlign: "middle" }} /> FOTO PROFIL WEBSITE</label>
-                <div style={{ display: "flex", gap: "15px", alignItems: "center" }}>
+                <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
                   {data.prefs?.animated_profile_url && <img src={data.prefs.animated_profile_url} style={{ height: 50, width: 50, borderRadius: "50%", border: `2px solid ${pColor}`, objectFit: "cover" }} />}
-                  <label className="input-lux" style={{ margin: 0, flex: 1, textAlign: "center", cursor: "pointer", padding: "12px" }}><UploadCloud size={16} style={{ verticalAlign: "middle", marginRight: "8px" }} /> UPLOAD<input type="file" hidden accept="image/*" onChange={(e) => uploadFile(e, null, "prefs", "animated_profile_url")} /></label>
+                  <label className="input-lux" style={{ margin: 0, flex: 1, textAlign: "center", cursor: "pointer", padding: "12px", minWidth: 120 }}><UploadCloud size={16} style={{ verticalAlign: "middle", marginRight: "8px" }} /> UPLOAD<input type="file" hidden accept="image/*" onChange={(e) => uploadFile(e, null, "prefs", "animated_profile_url")} /></label>
+                  {data.prefs?.animated_profile_url && <button onClick={() => deleteFile('studio_preferences', 'animated_profile_url', null, 'prefs')} style={{ background: "#330000", color: "#ff4444", border: "1px solid #ff4444", padding: "10px 14px", borderRadius: "12px", cursor: "pointer", fontWeight: "bold", fontSize: "11px", display: "flex", alignItems: "center", gap: "5px", whiteSpace: "nowrap" }}><Trash2 size={13}/> HAPUS</button>}
                 </div>
               </div>
 
               <div>
                 <label style={{ fontSize: "10px", color: pColor, display: "block", marginBottom: "10px" }}>LOGO STUDIO (TENGAH LAYAR & STRUK KASIR)</label>
-                <div style={{ display: "flex", gap: "15px", alignItems: "center" }}>
+                <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
                   {data.prefs?.studio_logo_url && <img src={data.prefs.studio_logo_url} style={{ height: 50, width: 50, borderRadius: "10px", border: `1px solid ${cBg}` }} />}
-                  <label className="input-lux" style={{ margin: 0, flex: 1, textAlign: "center", cursor: "pointer", padding: "12px" }}><Camera size={16} style={{ verticalAlign: "middle", marginRight: "8px" }} /> UPLOAD LOGO<input type="file" hidden accept="image/*" onChange={(e) => uploadFile(e, null, "prefs", "studio_logo_url")} /></label>
+                  <label className="input-lux" style={{ margin: 0, flex: 1, textAlign: "center", cursor: "pointer", padding: "12px", minWidth: 120 }}><Camera size={16} style={{ verticalAlign: "middle", marginRight: "8px" }} /> UPLOAD LOGO<input type="file" hidden accept="image/*" onChange={(e) => uploadFile(e, null, "prefs", "studio_logo_url")} /></label>
+                  {data.prefs?.studio_logo_url && <button onClick={() => deleteFile('studio_preferences', 'studio_logo_url', null, 'prefs')} style={{ background: "#330000", color: "#ff4444", border: "1px solid #ff4444", padding: "10px 14px", borderRadius: "12px", cursor: "pointer", fontWeight: "bold", fontSize: "11px", display: "flex", alignItems: "center", gap: "5px", whiteSpace: "nowrap" }}><Trash2 size={13}/> HAPUS</button>}
                 </div>
               </div>
 
@@ -4711,17 +4801,19 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
 
               <div>
                 <label style={{ fontSize: "10px", color: pColor, display: "block", marginBottom: "10px" }}>GAMBAR LATAR WEBSITE / KASIR</label>
-                <div style={{ display: "flex", gap: "15px", alignItems: "center" }}>
+                <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
                   {data.prefs?.bg_image_url && <img src={data.prefs.bg_image_url} style={{ height: 50, width: 50, borderRadius: 10, objectFit: "cover" }} />}
-                  <label className="input-lux" style={{ margin: 0, flex: 1, textAlign: "center", cursor: "pointer", padding: "12px" }}><UploadCloud size={16} style={{ verticalAlign: "middle", marginRight: "8px" }} /> GAMBAR<input type="file" hidden accept="image/*" onChange={(e) => uploadFile(e, null, "prefs", "bg_image_url")} /></label>
+                  <label className="input-lux" style={{ margin: 0, flex: 1, textAlign: "center", cursor: "pointer", padding: "12px", minWidth: 120 }}><UploadCloud size={16} style={{ verticalAlign: "middle", marginRight: "8px" }} /> GAMBAR<input type="file" hidden accept="image/*" onChange={(e) => uploadFile(e, null, "prefs", "bg_image_url")} /></label>
+                  {data.prefs?.bg_image_url && <button onClick={() => deleteFile('studio_preferences', 'bg_image_url', null, 'prefs')} style={{ background: "#330000", color: "#ff4444", border: "1px solid #ff4444", padding: "10px 14px", borderRadius: "12px", cursor: "pointer", fontWeight: "bold", fontSize: "11px", display: "flex", alignItems: "center", gap: "5px", whiteSpace: "nowrap" }}><Trash2 size={13}/> HAPUS</button>}
                 </div>
               </div>
 
               <div>
                 <label style={{ fontSize: "10px", color: pColor, display: "block", marginBottom: "10px" }}>SOUND MUSIC (.mp3)</label>
-                <div style={{ display: "flex", gap: "15px", alignItems: "center" }}>
+                <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
                   {data.prefs?.bg_sound_url && <audio src={data.prefs.bg_sound_url} controls style={{ width: "150px", height: 35 }} />}
-                  <label className="input-lux" style={{ margin: 0, flex: 1, textAlign: "center", cursor: "pointer", padding: "12px" }}><Music size={16} style={{ verticalAlign: "middle", marginRight: "8px" }} /> UPLOAD<input type="file" hidden accept="audio/*" onChange={(e) => uploadFile(e, null, "prefs", "bg_sound_url")} /></label>
+                  <label className="input-lux" style={{ margin: 0, flex: 1, textAlign: "center", cursor: "pointer", padding: "12px", minWidth: 120 }}><Music size={16} style={{ verticalAlign: "middle", marginRight: "8px" }} /> UPLOAD<input type="file" hidden accept="audio/*" onChange={(e) => uploadFile(e, null, "prefs", "bg_sound_url")} /></label>
+                  {data.prefs?.bg_sound_url && <button onClick={() => deleteFile('studio_preferences', 'bg_sound_url', null, 'prefs')} style={{ background: "#330000", color: "#ff4444", border: "1px solid #ff4444", padding: "10px 14px", borderRadius: "12px", cursor: "pointer", fontWeight: "bold", fontSize: "11px", display: "flex", alignItems: "center", gap: "5px", whiteSpace: "nowrap" }}><Trash2 size={13}/> HAPUS</button>}
                 </div>
               </div>
 
