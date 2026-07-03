@@ -7,6 +7,7 @@ import FnBCustomerPage from './FnBCustomerPage';
 import HotelCustomerPage from './HotelCustomerPage';
 import GadgetCustomerPage from './GadgetCustomerPage';
 import VapeCustomerPage from './VapeCustomerPage';
+import SurfingCustomerPage from './SurfingCustomerPage';
 
 const GLOBAL_LANGUAGES = [
   { code: 'id', name: 'Bahasa Indonesia' }, { code: 'en', name: 'English (US/UK)' },
@@ -745,6 +746,20 @@ export default function UltimateCustomerFix({ params, overrideKapsterSlug }) {
   if (data.settings?.business_type === 'vape') {
     return (
       <VapeCustomerPage
+        data={data}
+        params={params}
+        handleOmniAction={handleOmniAction}
+        platformStatus={platformStatus}
+        platformMsg={platformMsg}
+        hiddenMenus={hiddenMenus}
+        loadAll={fetchAllData}
+      />
+    );
+  }
+
+  if (data.settings?.business_type === 'surfing') {
+    return (
+      <SurfingCustomerPage
         data={data}
         params={params}
         handleOmniAction={handleOmniAction}

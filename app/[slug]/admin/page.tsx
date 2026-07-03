@@ -7,6 +7,7 @@ import FnbDiscountManager from "./FnbDiscountManager";
 import AdminHotelPage from "../admin-hotel/page";
 import AdminGadgetPage from "../admin-gadget/page";
 import AdminVapePage from "../admin-vape/page";
+import AdminSurfingPage from "../admin-surfing/page";
 import {
   Save,
   Camera,
@@ -63,6 +64,7 @@ const ROLE_OPTIONS: Record<string, string[]> = {
   consulting: ['Konsultan Senior', 'Konsultan Junior', 'Asisten', 'Admin', 'Manager'],
   rental:     ['Admin', 'Supir', 'Teknisi', 'Kasir', 'Supervisor', 'Manager'],
   cleaning:   ['Teknisi Cuci', 'Penerima Barang', 'Kasir', 'Admin', 'Manager'],
+  surfing:    ['Surf Coach', 'Surf Guide', 'Store Keeper', 'Cashier', 'Admin', 'Manager'],
 };
 
 const AVAILABLE_MENUS = [
@@ -654,6 +656,24 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
   useEffect(() => {
     loadAll();
   }, []);
+
+  useEffect(() => {
+    const bt = data.settings?.business_type || 'barbershop';
+    const allowedTabs = ["settings", "finance", "payroll", "crm", "membership", "personnel", "academy", "collections", "service", "product", "gudang", "audit", "wallet"];
+    if (bt === 'fnb') {
+      allowedTabs.push("fnb_discount");
+    } else if (['hotel', 'gadget', 'vape', 'surfing'].includes(bt)) {
+      allowedTabs.push(`${bt}_dashboard`, "fnb_discount");
+    }
+    
+    if (!allowedTabs.includes(tab)) {
+      if (['hotel', 'gadget', 'vape'].includes(bt)) {
+        setTab(`${bt}_dashboard`);
+      } else {
+        setTab('settings');
+      }
+    }
+  }, [data.settings?.business_type, tab]);
 
   useEffect(() => {
     const initGT = () => {
@@ -1960,15 +1980,8 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
       </div>
     );
   }
-  if (data.settings?.business_type === 'hotel') {
-    return <AdminHotelPage params={params} settings={data.settings} />;
-  }
-  if (data.settings?.business_type === 'gadget') {
-    return <AdminGadgetPage params={params} settings={data.settings} />;
-  }
-  if (data.settings?.business_type === 'vape') {
-    return <AdminVapePage params={params} settings={data.settings} />;
-  }
+  // Removed early returns to support integrated Settings / UI Customizer sync.
+  // Custom pages are rendered conditionally inside the main return block.
 
   return (
     <div style={{ background: data.prefs?.bg_color || "#050505", color: tColor, minHeight: "100vh", padding: "20px", paddingBottom: "100px", fontFamily: "sans-serif", fontSize: bFont }}>
@@ -2019,15 +2032,19 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
       )}
 
       <div style={{ display: "flex", gap: "10px", overflowX: "auto", marginBottom: "25px", paddingBottom: "5px" }} className="no-scrollbar">
-        {[
-          "settings", "finance", "payroll", "crm", "membership", "personnel", "academy", 
-          "collections", "service", "product", "gudang", "audit", "wallet",
-          ...(data.settings?.business_type === 'fnb' ? ["fnb_discount"] : [])
-        ].map((tabKey) => {
-          const tabName = tabKey.toLowerCase();
-          if (hiddenMenus.includes(tabName)) return null; // ✅ OMNI-HIDE ENGINE
-          // ✅ PHASE 7 FIX: Gudang tampil untuk semua bisnis yang memiliki stok fisik (kecuali consulting-only)
-          if (tabName === 'gudang' && ['consulting'].includes(data.settings?.business_type || '')) return null;
+        {(() => {
+          const bt = data.settings?.business_type || 'barbershop';
+          let tabsList = ["settings", "finance", "payroll", "crm", "membership", "personnel", "academy", "collections", "service", "product", "gudang", "audit", "wallet"];
+          if (bt === 'fnb') {
+            tabsList.push("fnb_discount");
+          } else if (['hotel', 'gadget', 'vape', 'surfing'].includes(bt)) {
+            tabsList.unshift(`${bt}_dashboard`, "fnb_discount");
+          }
+          return tabsList.map((tabKey) => {
+            const tabName = tabKey.toLowerCase();
+            if (hiddenMenus.includes(tabName)) return null; // ✅ OMNI-HIDE ENGINE
+            // ✅ PHASE 7 FIX: Gudang tampil untuk semua bisnis yang memiliki stok fisik (kecuali consulting-only)
+            if (tabName === 'gudang' && ['consulting'].includes(data.settings?.business_type || '')) return null;
           const isMenuLocked = lockedMenus.includes(tabName);
           return (
             <button
@@ -2050,43 +2067,63 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
               }}
             >
                {(() => {
-                 if (tabName === 'fnb_discount') return 'F&B DISCOUNT GROUP';
-                 if (tabName === 'payroll') return `PAYROLL ${TERMS.STAFF_TITLE.split(' / ')[0].toUpperCase()}`;
-                 if (tabName === 'personnel') return `MANAGE ${TERMS.STAFF_TITLE.toUpperCase()}`;
-                 if (tabName === 'service') return TERMS.SERVICE_TITLE.toUpperCase();
-                 if (tabName === 'product') return TERMS.PRODUCT_TITLE.toUpperCase() + ' STORE';
-                 if (tabName === 'gudang') {
-                   const bt = data.settings?.business_type || 'barbershop';
-                   if (bt === 'fnb') return 'GUDANG & RESEP';
-                   if (bt === 'clinic') return 'STOK OBAT & BAHAN';
-                   if (bt === 'mechanic') return 'STOK SPAREPART';
-                   if (bt === 'retail') return 'STOK GUDANG';
-                   return 'GUDANG & STOK';
-                 }
-                 if (tabName === 'audit') return (
-                   <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                     AUDIT STOK
-                     {criticalStockCount > 0 && (
-                       <span style={{ background: '#ff4444', color: 'white', borderRadius: '50%', width: '18px', height: '18px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '9px', fontWeight: '900', flexShrink: 0 }}>
-                         {criticalStockCount > 9 ? '9+' : criticalStockCount}
-                       </span>
-                     )}
-                   </span>
-                 );
-                 if (tabName === 'finance') return 'FINANCE & REPORT';
-                 if (tabName === 'crm') return 'CRM & MEMBERS';
-                 if (tabName === 'collections') return 'LOOKBOOK';
-                 if (tabName === 'academy') return 'ACADEMY & CLASS';
-                 if (tabName === 'settings') return 'STUDIO SETTINGS';
-                 return tabName.toUpperCase();
-              })()} {isMenuLocked && <Lock size={12} />}
-
+                  if (tabName === 'fnb_discount') {
+                    const bt = data.settings?.business_type || 'barbershop';
+                    if (bt === 'fnb') return 'F&B DISCOUNT GROUP';
+                    if (bt === 'hotel') return '🏨 HOTEL PROMO GROUP';
+                    if (bt === 'gadget') return '📱 GADGET DISCOUNT GROUP';
+                    if (bt === 'vape') return '💨 VAPE BUNDLE PROMOTIONS';
+                    return 'DISCOUNTS & PROMOTIONS';
+                  }
+                  if (tabName === 'hotel_dashboard') return '🏨 HOTEL DASHBOARD';
+                  if (tabName === 'gadget_dashboard') return '📱 GADGET DASHBOARD';
+                  if (tabName === 'vape_dashboard') return '💨 VAPE LOUNGE DASHBOARD';
+                  if (tabName === 'surfing_dashboard') return '🏄 SURFING DASHBOARD';
+                  if (tabName === 'payroll') return `PAYROLL ${TERMS.STAFF_TITLE.split(' / ')[0].toUpperCase()}`;
+                  if (tabName === 'personnel') return `MANAGE ${TERMS.STAFF_TITLE.toUpperCase()}`;
+                  if (tabName === 'service') return TERMS.SERVICE_TITLE.toUpperCase();
+                  if (tabName === 'product') return TERMS.PRODUCT_TITLE.toUpperCase() + ' STORE';
+                  if (tabName === 'gudang') {
+                    const bt = data.settings?.business_type || 'barbershop';
+                    if (bt === 'fnb') return 'GUDANG & RESEP';
+                    if (bt === 'clinic') return 'STOK OBAT & BAHAN';
+                    if (bt === 'mechanic') return 'STOK SPAREPART';
+                    if (bt === 'retail') return 'STOK GUDANG';
+                    if (bt === 'surfing') return 'GUDANG PAPAN & PERALATAN';
+                    return 'GUDANG & STOK';
+                  }
+                  if (tabName === 'audit') return (
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      AUDIT STOK
+                      {criticalStockCount > 0 && (
+                        <span style={{ background: '#ff4444', color: 'white', borderRadius: '50%', width: '18px', height: '18px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '9px', fontWeight: '900', flexShrink: 0 }}>
+                          {criticalStockCount > 9 ? '9+' : criticalStockCount}
+                        </span>
+                      )}
+                    </span>
+                  );
+                  if (tabName === 'finance') return 'FINANCE & REPORT';
+                  if (tabName === 'crm') return 'CRM & MEMBERS';
+                  if (tabName === 'collections') return 'LOOKBOOK';
+                  if (tabName === 'academy') return 'ACADEMY & CLASS';
+                  if (tabName === 'settings') return 'STUDIO SETTINGS';
+                  return tabName.toUpperCase();
+               })()} {isMenuLocked && <Lock size={12} />}
             </button>
           );
-        })}
+        });
+      })()}
       </div>
 
-      <div className="lux-card" style={{ background: cBg, borderColor: "rgba(255,255,255,0.05)" }}>
+      {['hotel_dashboard', 'gadget_dashboard', 'vape_dashboard', 'surfing_dashboard'].includes(tab) ? (
+        <div style={{ marginTop: "15px" }}>
+          {tab === "hotel_dashboard" && <AdminHotelPage params={params} settings={data.settings} />}
+          {tab === "gadget_dashboard" && <AdminGadgetPage params={params} settings={data.settings} />}
+          {tab === "vape_dashboard" && <AdminVapePage params={params} settings={data.settings} />}
+          {tab === "surfing_dashboard" && <AdminSurfingPage params={params} settings={data.settings} />}
+        </div>
+      ) : (
+        <div className="lux-card" style={{ background: cBg, borderColor: "rgba(255,255,255,0.05)" }}>
         {/* ======================= TAB: SETTINGS ======================= */}
         {tab === "settings" && (
           <div style={{ paddingBottom: "100px" }}>
@@ -2369,6 +2406,10 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
                     <option value="fnb">Coffee Shop / F&B</option>
                     <option value="rental">Rental Business (Car/Studio)</option>
                     <option value="cleaning">Laundry / Shoe Cleaning</option>
+                    <option value="hotel">Hotel Global / Hospitality</option>
+                    <option value="gadget">Gadget Store (HP & Laptop)</option>
+                    <option value="vape">Vape Shop & Liquid Lounge</option>
+                    <option value="surfing">Surfing Lesson & Board Rental</option>
                   </select>
                 </div>
                 <div style={{ flex: 1 }}>
@@ -2455,8 +2496,8 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
           </div>
         )}
 
-        {/* ======================= TAB: F&B DISCOUNT ======================= */}
-        {tab === "fnb_discount" && data.settings?.business_type === 'fnb' && (
+        {/* ======================= TAB: DISCOUNT & PROMOTIONS ======================= */}
+        {tab === "fnb_discount" && ['fnb', 'hotel', 'gadget', 'vape'].includes(data.settings?.business_type || '') && (
           <FnbDiscountManager
             params={params}
             products={data.products}
@@ -2465,6 +2506,7 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
             tColor={tColor}
             stColor={stColor}
             cfmt={cfmt}
+            businessType={data.settings?.business_type}
           />
         )}
 
@@ -4212,7 +4254,8 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
           </div>
         )}
 
-      </div>
+        </div>
+      )}
 
       {showManualModal && (
         <div className="modal-overlay" onClick={() => setShowManualModal(false)}>
@@ -4626,6 +4669,20 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
                 </div>
               </div>
 
+              {!hiddenMenus.includes("admin_save") && (
+                <button
+                  className="btn-gold"
+                  disabled={loading}
+                  style={{ marginTop: "10px", background: "#00ff88", color: "black" }}
+                  onClick={async () => {
+                    await handleGlobalSave();
+                    setShowConfig(false);
+                  }}
+                >
+                  {loading ? <Loader2 className="animate-spin" size={18} color="black" /> : <Save size={18} color="black" />}
+                  SIMPAN PERUBAHAN (SAVE CONFIG)
+                </button>
+              )}
               <button className="btn-gold" style={{ marginTop: "10px", background: pColor, color: "black" }} onClick={() => setShowConfig(false)}>TUTUP MODAL</button>
             </div>
           </div>

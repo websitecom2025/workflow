@@ -50,6 +50,7 @@ interface FnbDiscountManagerProps {
   tColor: string;
   stColor: string;
   cfmt: (amount: number) => string;
+  businessType?: string;
 }
 
 export default function FnbDiscountManager({
@@ -59,7 +60,8 @@ export default function FnbDiscountManager({
   cBg,
   tColor,
   stColor,
-  cfmt
+  cfmt,
+  businessType = 'fnb'
 }: FnbDiscountManagerProps) {
   const [discounts, setDiscounts] = useState<FnbDiscount[]>([]);
   const [loading, setLoading] = useState(true);
@@ -352,12 +354,26 @@ export default function FnbDiscountManager({
     return t;
   };
 
+  const bt = businessType || 'fnb';
+  let promoTitle = "⚙️ F&B DISCOUNT & PROMOTIONS";
+  let promoSubtitle = "Kelola diskon paket, happy hour, buy 2 get 1, dan cross-selling produk";
+  if (bt === 'hotel') {
+    promoTitle = "⚙️ HOTEL DISCOUNT & PROMOTIONS";
+    promoSubtitle = "Kelola diskon inap durasi (Stay 3 Pay 2), diskon kamar, dan promosi musiman";
+  } else if (bt === 'gadget') {
+    promoTitle = "⚙️ GADGET DISCOUNT & PROMOTIONS";
+    promoSubtitle = "Kelola diskon paket bundling, potongan trade-in, dan kupon diskon servis";
+  } else if (bt === 'vape') {
+    promoTitle = "⚙️ VAPE DISCOUNT & PROMOTIONS";
+    promoSubtitle = "Kelola diskon bundle liquid + device, rewick gratis, dan promo lounge";
+  }
+
   return (
     <div style={{ paddingBottom: "100px", color: tColor }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
         <div>
-          <h2 style={{ color: pColor, margin: 0, fontSize: "18px", fontWeight: "900" }}>⚙️ F&B DISCOUNT & PROMOTIONS</h2>
-          <p style={{ margin: 0, fontSize: "11px", color: stColor }}>Kelola diskon paket, happy hour, buy 2 get 1, dan cross-selling produk</p>
+          <h2 style={{ color: pColor, margin: 0, fontSize: "18px", fontWeight: "900" }}>{promoTitle}</h2>
+          <p style={{ margin: 0, fontSize: "11px", color: stColor }}>{promoSubtitle}</p>
         </div>
         {!showForm && (
           <button

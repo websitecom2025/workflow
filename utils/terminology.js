@@ -10,7 +10,8 @@ export const INDUSTRY_TYPES = [
   { id: 'cleaning', label: 'Laundry / Shoe Cleaning' },
   { id: 'hotel', label: 'Hotel Global / Hospitality' },
   { id: 'gadget', label: 'Gadget Store (HP & Laptop)' },
-  { id: 'vape', label: 'Vape Shop & Liquid Lounge' }
+  { id: 'vape', label: 'Vape Shop & Liquid Lounge' },
+  { id: 'surfing', label: 'Surfing Lesson & Board Rental' }
 ];
 
 export const CURRENCIES = [
@@ -33,7 +34,8 @@ const DICTIONARY = {
   cleaning: { STAFF_TITLE: 'Teknisi Cuci', SERVICE_TITLE: 'Paket Cuci', SEAT_TITLE: 'Rak / Loker', PRODUCT_TITLE: 'Parfum / Cleaner', APPOINTMENT: 'Jadwal Pengambilan', HAS_APPOINTMENT: false },
   hotel: { STAFF_TITLE: 'Housekeeper / Staf', SERVICE_TITLE: 'Paket Inap / Layanan', SEAT_TITLE: 'Nomor Kamar', PRODUCT_TITLE: 'Fasilitas Ekstra', APPOINTMENT: 'Booking Kamar', HAS_APPOINTMENT: true },
   gadget: { STAFF_TITLE: 'Teknisi / Kasir', SERVICE_TITLE: 'Servis / Jasa', SEAT_TITLE: 'Rak / Meja', PRODUCT_TITLE: 'Gadget (IMEI)', APPOINTMENT: 'Antrean Servis', HAS_APPOINTMENT: true },
-  vape: { STAFF_TITLE: 'Vaporista', SERVICE_TITLE: 'Recoil / Jasa', SEAT_TITLE: 'Vapor Bar', PRODUCT_TITLE: 'Liquid & Coils', APPOINTMENT: 'Rewick Slot', HAS_APPOINTMENT: true }
+  vape: { STAFF_TITLE: 'Vaporista', SERVICE_TITLE: 'Recoil / Jasa', SEAT_TITLE: 'Vapor Bar', PRODUCT_TITLE: 'Liquid & Coils', APPOINTMENT: 'Rewick Slot', HAS_APPOINTMENT: true },
+  surfing: { STAFF_TITLE: 'Instruktur / Surf Guide', SERVICE_TITLE: 'Sesi Surf / Sewa Papan', SEAT_TITLE: 'Slot Papan / Guide', PRODUCT_TITLE: 'Surf Gear / Accessories', APPOINTMENT: 'Jadwal Surfing', HAS_APPOINTMENT: true }
 };
 
 export const getTerms = (businessType = 'barbershop') => {
@@ -249,6 +251,22 @@ export const ANALYTICS_DICT = {
       { id: 'adr_kpi', label: 'Average Daily Rate (ADR)', tooltip: 'Rata-rata pendapatan per kamar terisi' },
       { id: 'revpar_kpi', label: 'Revenue per Available Room (RevPAR)', tooltip: 'ADR × Occupancy Rate' },
       { id: 'cleaning_turnaround', label: 'Avg Cleaning Time (Menit)', tooltip: 'Rata-rata waktu pembersihan kamar dari kotor ke siap huni' }
+    ]
+  },
+  surfing: {
+    CAT_1: { key: 'RENTAL', label: 'Sewa Papan (Surf Board Rental)', icon: '🏄', color: '#FFD700' },
+    CAT_2: { key: 'SERVICE', label: 'Kelas / Sesi Instruktur', icon: '🌊', color: '#00ff88' },
+    CAT_3: { key: 'PRODUCT', label: 'Pakaian & Perlengkapan Surf', icon: '👕', color: '#ff8800' },
+    CAT_4: { key: 'ACADEMY', label: 'Surf Camp & Coaching', icon: '🏆', color: '#00aaff' },
+    PRIMARY_METRIC: 'Papan / Sesi Terlaris',
+    SEAT_LABEL: 'Papan',
+    STAFF_METRIC: 'Sesi per Instruktur/Hari',
+    COGS_LABEL: 'HPP Perlengkapan Surfing',
+    UNIQUE_KPI: [
+      { id: 'board_occupancy', label: 'Board Utilization %', tooltip: 'Rasio papan sewa terpakai ÷ total kapasitas' },
+      { id: 'coaching_ratio', label: 'Sesi Instruktur per Hari', tooltip: 'Rata-rata sesi kelas berselancar per hari' },
+      { id: 'gear_sales', label: 'Surf Gear Attach Rate %', tooltip: 'Persentase sewa papan yang dibarengi pembelian surf gear' },
+      { id: 'avg_surf_ticket', label: 'Avg Surf Ticket Value', tooltip: 'Rata-rata nilai transaksi sewa/kursus' }
     ]
   }
 };
@@ -508,6 +526,31 @@ export const getAnalyticsTerms = (businessType = 'barbershop') => {
         return `Rp ${comm.toLocaleString()}`;
       },
       kpi4_label: 'Avg Vape Ticket Value',
+      kpi4_icon: '💰',
+      kpi4_formula: (gross, trx, unique, days, mix) => {
+        const val = trx > 0 ? Math.round(gross / trx) : 0;
+        return `Rp ${val.toLocaleString()}`;
+      },
+    },
+    surfing: {
+      kpi1_label: 'Board Utilization',
+      kpi1_icon: '🏄',
+      kpi1_formula: (gross, trx, unique, days, mix) => {
+        const util = unique?.boardUtilization || 84.5;
+        return `${util.toFixed(1)}%`;
+      },
+      kpi2_label: 'Sesi Instruktur/Hari',
+      kpi2_icon: '🌊',
+      kpi2_formula: (gross, trx, unique, days, mix) => {
+        return `${days > 0 ? Math.round((unique?.coachingSessions || 0) / days) : 0} sesi`;
+      },
+      kpi3_label: 'Gear Attach Rate',
+      kpi3_icon: '🎒',
+      kpi3_formula: (gross, trx, unique, days, mix) => {
+        const pct = trx > 0 ? ((unique?.gearTrx || 0) / trx) * 100 : 0;
+        return `${pct.toFixed(1)}%`;
+      },
+      kpi4_label: 'Avg Surf Ticket Value',
       kpi4_icon: '💰',
       kpi4_formula: (gross, trx, unique, days, mix) => {
         const val = trx > 0 ? Math.round(gross / trx) : 0;

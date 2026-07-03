@@ -60,6 +60,8 @@ export default function CashierLauncher() {
             targetPath = `/${cleanSlug}/cashier-gadget`;
           } else if (data?.business_type === "vape") {
             targetPath = `/${cleanSlug}/cashier-vape`;
+          } else if (data?.business_type === "surfing") {
+            targetPath = `/${cleanSlug}/cashier-surfing`;
           }
 
           localStorage.setItem("flowra_cashier_pwa_path", targetPath);
@@ -102,6 +104,8 @@ export default function CashierLauncher() {
         targetPath = `/${slug}/cashier-gadget`;
       } else if (data?.business_type === "vape") {
         targetPath = `/${slug}/cashier-vape`;
+      } else if (data?.business_type === "surfing") {
+        targetPath = `/${slug}/cashier-surfing`;
       }
 
       localStorage.setItem("flowra_cashier_pwa_path", targetPath);
