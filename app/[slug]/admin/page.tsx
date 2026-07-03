@@ -880,18 +880,21 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
   };
 
   const updateArr = <K extends keyof typeof data>(arr: K, index: number, field: string, val: any) => {
-    const newData = { ...data };
-    (newData[arr] as any[])[index][field] = val;
-    setData(newData);
+    setData((prev) => {
+      const newArr = [...(prev[arr] as any[])];
+      newArr[index] = { ...newArr[index], [field]: val };
+      return { ...prev, [arr]: newArr };
+    });
   };
 
   const updateNestedArr = <K extends keyof typeof data>(arr: K, index: number, nestedField: string, nestedKey: string, val: any) => {
-    const newData = { ...data };
-    if (!(newData[arr] as any[])[index][nestedField]) {
-        (newData[arr] as any[])[index][nestedField] = {};
-    }
-    (newData[arr] as any[])[index][nestedField][nestedKey] = val;
-    setData(newData);
+    setData((prev) => {
+      const newArr = [...(prev[arr] as any[])];
+      const nestedObj = { ...(newArr[index][nestedField] || {}) };
+      nestedObj[nestedKey] = val;
+      newArr[index] = { ...newArr[index], [nestedField]: nestedObj };
+      return { ...prev, [arr]: newArr };
+    });
   };
 
   const saveConfigData = async (table: string, payload: any) => {
