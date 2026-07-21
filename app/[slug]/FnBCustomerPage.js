@@ -1,6 +1,7 @@
 "use client";
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { supabase } from '../../lib/supabase';
+import { compressProofImage } from '../../utils/imageUtils';
 import Image from 'next/image';
 import { ShoppingCart, X, Loader2, PlayCircle, MapPin, Heart, CheckCircle, MessageCircle, Search, Star, Clock, Trash2, Plus, Minus, Tag, ShoppingBag } from 'lucide-react';
 
@@ -278,7 +279,8 @@ export default function FnBCustomerPage({
       } catch (_) {}
     };
     pollOrders();
-    const interval = setInterval(pollOrders, 15000);
+    // ✅ OPTIMASI EGRESS: Polling interval status pesanan dinaikkan dari 15s ke 30s
+    const interval = setInterval(pollOrders, 30000);
     return () => clearInterval(interval);
   }, [activeOrderIds, params.slug]);
 
@@ -591,8 +593,10 @@ export default function FnBCustomerPage({
     if (!file) return;
     setUploadingProof(true);
     try {
-      const path = `${params.slug}/proof_${Date.now()}_${file.name.replace(/\s/g,'_')}`;
-      const { error: uploadError } = await supabase.storage.from('portofolio').upload(path, file);
+      // ✅ OPTIMASI STORAGE: Kompres gambar struk sebelum upload
+      const compressedFile = await compressProofImage(file);
+      const path = `${params.slug}/proof_${Date.now()}_${compressedFile.name.replace(/\s/g,'_')}`;
+      const { error: uploadError } = await supabase.storage.from('portofolio').upload(path, compressedFile);
       if (uploadError) throw uploadError;
       const { data: res } = supabase.storage.from('portofolio').getPublicUrl(path);
       setProofUrl(res.publicUrl);
@@ -608,8 +612,10 @@ export default function FnBCustomerPage({
     if (!file) return;
     setUploadingCartProof(true);
     try {
-      const path = `${params.slug}/proof_cart_${Date.now()}_${file.name.replace(/\s/g,'_')}`;
-      const { error: uploadError } = await supabase.storage.from('portofolio').upload(path, file);
+      // ✅ OPTIMASI STORAGE: Kompres gambar struk cart sebelum upload
+      const compressedFile = await compressProofImage(file);
+      const path = `${params.slug}/proof_cart_${Date.now()}_${compressedFile.name.replace(/\s/g,'_')}`;
+      const { error: uploadError } = await supabase.storage.from('portofolio').upload(path, compressedFile);
       if (uploadError) throw uploadError;
       const { data: res } = supabase.storage.from('portofolio').getPublicUrl(path);
       setCartProofUrl(res.publicUrl);

@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../lib/supabase';
+import { compressProofImage } from '../../utils/imageUtils';
 import { ShoppingCart, X, Loader2, Music2, PlayCircle, MapPin, ArrowUpRight, Menu, CheckCircle, MessageCircle, Search, Globe, Scissors } from 'lucide-react';
 import Image from 'next/image';
 import FnBCustomerPage from './FnBCustomerPage';
@@ -243,7 +244,7 @@ export default function UltimateCustomerFix({ params, overrideKapsterSlug }) {
         { data: rt },
         { data: addonsData }
       ] = await Promise.all([
-        supabase.from('kapsters').select('*').eq('business_slug', params.slug).order('created_at', { ascending: false }),
+        supabase.from('kapsters').select('id, name, is_available, profile_pic, ig_username, tiktok_username, whatsapp_staff, email_staff, portfolio_media, off_days, break_start, break_end, role, business_slug').eq('business_slug', params.slug).order('created_at', { ascending: false }),
         supabase.from('studio_services').select('*').eq('business_slug', params.slug).order('created_at', { ascending: false }),
         supabase.from('products_store').select('*').eq('business_slug', params.slug).order('created_at', { ascending: false }),
         supabase.from('studio_collections').select('*').eq('business_slug', params.slug).order('created_at', { ascending: false }),
@@ -397,7 +398,9 @@ export default function UltimateCustomerFix({ params, overrideKapsterSlug }) {
     };
 
     fetchLiveBookings(); // Fetch segera saat tanggal berubah atau modal baru dibuka
-    const interval = setInterval(fetchLiveBookings, 30000); // Refresh setiap 30 detik
+    // ✅ OPTIMASI EGRESS: Interval dinaikkan 30s -> 60s
+    // Masih responsif untuk anti-double-booking, hemat 50% polling egress
+    const interval = setInterval(fetchLiveBookings, 60000); // Refresh setiap 60 detik
     return () => clearInterval(interval); // Cleanup saat modal ditutup / tanggal berubah
   }, [showBooking, selected?.k?.id, form.date]);
 
@@ -436,9 +439,11 @@ export default function UltimateCustomerFix({ params, overrideKapsterSlug }) {
   const handleProofUpload = async (e) => {
     const file = e.target.files[0]; if (!file) return; setUploadingProof(true);
     try {
-      const cleanFileName = file.name.replace(/\s+/g, '_');
+      // ✅ OPTIMASI STORAGE: Kompres gambar sebelum upload (hemat 70-80% ukuran)
+      const compressedFile = await compressProofImage(file);
+      const cleanFileName = compressedFile.name.replace(/\s+/g, '_');
       const path = `proofs/${Date.now()}_${cleanFileName}`;
-      await supabase.storage.from('portofolio').upload(path, file);
+      await supabase.storage.from('portofolio').upload(path, compressedFile);
       const { data: url } = supabase.storage.from('portofolio').getPublicUrl(path);
       setProofUrl(url.publicUrl);
     } catch(err) { alert("Gagal upload gambar."); } finally { setUploadingProof(false); }

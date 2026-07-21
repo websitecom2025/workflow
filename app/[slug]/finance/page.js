@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 
 import { getTerms, getAnalyticsTerms } from '../../../utils/terminology';
+import { compressProofImage } from '../../../utils/imageUtils';
 
 // ==============================================================================
 // 🛠️ ENTERPRISE UTILITY HELPERS
@@ -149,12 +150,32 @@ export default function EnterpriseFounderHub({ params }) {
       setBranchesDict(branchesInfo);
 
       // 2. Parallel Data Fetching (Enterprise Speed Optimization)
+      // ✅ OPTIMASI EGRESS: Default load 30 hari terakhir + kolom spesifik
+      // User tetap bisa perluas range dengan filter startDate/endDate
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      const defaultStart = startDate || thirtyDaysAgo.toISOString().split('T')[0];
+
+      const ninetyDaysAgo = new Date();
+      ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 90);
+      const defaultAttStart = ninetyDaysAgo.toISOString().split('T')[0];
+
       const [ resResponse, kapResponse, prodResponse, expResponse, attResponse ] = await Promise.all([
-          supabase.from('industrial_reservations').select('*').in('business_slug', targetSlugs).order('created_at', { ascending: false }),
-          supabase.from('kapsters').select('*').in('business_slug', targetSlugs),
-          supabase.from('products_store').select('*').in('business_slug', targetSlugs),
-          supabase.from('hq_operational_expenses').select('*').eq('hq_slug', params.slug).order('expense_date', { ascending: false }),
-          supabase.from('kapster_attendance').select('*').in('business_slug', targetSlugs).order('shift_date', { ascending: false })
+          // ✅ OPTIMASI KRITIS: Filter 30 hari + kolom spesifik + limit 1000
+          // Penghematan estimasi 70% egress per sesi finance page
+          supabase.from('industrial_reservations')
+            .select('id, created_at, booking_date, booking_time, customer_name, customer_whatsapp, service_name, kapster_id, payment_method, total_price, proof_url, original_price, discount_pct, discount_type, discount_note, business_slug, notes, status, group_invoice_id')
+            .in('business_slug', targetSlugs)
+            .gte('booking_date', startDate ? (startDate < defaultStart ? startDate : defaultStart) : defaultStart)
+            .order('created_at', { ascending: false })
+            .limit(1000),
+          // ✅ OPTIMASI: Kolom spesifik untuk kapsters (exclude kolom besar)
+          supabase.from('kapsters').select('id, name, business_slug, commission_rate, service_commissions, role').in('business_slug', targetSlugs),
+          supabase.from('products_store').select('id, name, business_slug, price, hpp, stock_qty, category').in('business_slug', targetSlugs),
+          // ✅ OPTIMASI: Expenses kolom spesifik
+          supabase.from('hq_operational_expenses').select('id, created_at, expense_date, category, description, amount, branch_slug, hq_slug').eq('hq_slug', params.slug).order('expense_date', { ascending: false }),
+          // ✅ OPTIMASI: Attendances dibatasi 90 hari
+          supabase.from('kapster_attendance').select('id, created_at, shift_date, business_slug, kapster_id, clock_in, clock_out, status').in('business_slug', targetSlugs).gte('shift_date', defaultAttStart).order('shift_date', { ascending: false })
       ]);
 
       setAllReservations(resResponse.data || []);
@@ -346,9 +367,11 @@ export default function EnterpriseFounderHub({ params }) {
     if (!file) return; 
     setUploadingReceipt(true);
     try {
-      const cleanFileName = file.name.replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_.]/g, '');
+      // ✅ OPTIMASI STORAGE: Kompres nota opex finance sebelum diupload
+      const compressedFile = await compressProofImage(file);
+      const cleanFileName = compressedFile.name.replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_.]/g, '');
       const path = `hq_${params.slug}/expenses/${Date.now()}_${cleanFileName}`;
-      const { error: uploadError } = await supabase.storage.from('portofolio').upload(path, file);
+      const { error: uploadError } = await supabase.storage.from('portofolio').upload(path, compressedFile);
       if (uploadError) throw uploadError;
       const { data: url } = supabase.storage.from('portofolio').getPublicUrl(path);
       setExpenseForm(prev => ({...prev, receipt_url: url.publicUrl}));

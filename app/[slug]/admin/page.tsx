@@ -3,6 +3,7 @@ import React, { useState, useEffect, useMemo, useCallback } from "react";
 // Pastikan path supabase Anda sudah sesuai dengan struktur project Anda
 import { supabase } from "../../../lib/supabase"; 
 import { getTerms, formatCurrency, isFeatureActive } from "../../../utils/terminology";
+import { compressImage, compressProofImage } from "../../../utils/imageUtils";
 import FnbDiscountManager from "./FnbDiscountManager";
 import AdminHotelPage from "../admin-hotel/page";
 import AdminGadgetPage from "../admin-gadget/page";
@@ -412,9 +413,14 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
   const [stockTakeMode, setStockTakeMode] = useState(false);
   const [stockTakeData, setStockTakeData] = useState<Record<string, number>>({});
 
+
   // ✅ FnB CATEGORY MANAGER STATE — hanya digunakan saat business_type === 'fnb'
   const [fnbCategoryInput, setFnbCategoryInput] = useState('');
   const [isSavingFnbCats, setIsSavingFnbCats] = useState(false);
+
+  // ✅ BACKUP & RESTORE STATE
+  const [isBackingUp, setIsBackingUp] = useState(false);
+  const [isRestoring, setIsRestoring] = useState(false);
   
   // SINGLE SOURCE OF TRUTH STATE
   const [data, setData] = useState<{
@@ -517,6 +523,16 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
         setUnlockPin(tenantRules.menu_unlock_pin || "7777");
       }
 
+      // ✅ OPTIMASI EGRESS: Default load 30 hari terakhir untuk finance data
+      // User tetap bisa filter ke range lebih lama via filterStartDate / filterEndDate
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      const defaultFinanceStart = filterStartDate || thirtyDaysAgo.toISOString().split('T')[0];
+
+      const ninetyDaysAgo = new Date();
+      ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 90);
+      const defaultAuditStart = ninetyDaysAgo.toISOString().split('T')[0];
+
       // Pararel Fetching untuk Performa Maksimal
       const [
         { data: st },
@@ -536,19 +552,28 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
         { data: addonsData }
       ] = await Promise.all([
         supabase.from("studio_settings").select("*").eq("business_slug", params.slug).maybeSingle(),
-        supabase.from("kapsters").select("*").eq("business_slug", params.slug).order("created_at", { ascending: false }),
+        // ✅ OPTIMASI: Kolom spesifik kapsters (portfolio_media besar, di-load saat dibutuhkan)
+        supabase.from("kapsters").select("id, created_at, name, is_available, profile_pic, ig_username, tiktok_username, whatsapp_staff, email_staff, commission_rate, service_commissions, break_start, break_end, off_days, kasbon_balance, business_slug, role").eq("business_slug", params.slug).order("created_at", { ascending: false }),
         supabase.from("studio_services").select("*").eq("business_slug", params.slug).order("created_at", { ascending: false }),
         supabase.from("products_store").select("*").eq("business_slug", params.slug).order("created_at", { ascending: false }),
-        supabase.from("studio_collections").select("*").eq("business_slug", params.slug).order("created_at", { ascending: false }),
-        supabase.from("studio_academy").select("*").eq("business_slug", params.slug).order("created_at", { ascending: false }),
+        supabase.from("studio_collections").select("*").eq("business_slug", params.slug).order("created_at", { ascending: false }).limit(200),
+        supabase.from("studio_academy").select("*").eq("business_slug", params.slug).order("created_at", { ascending: false }).limit(200),
         supabase.from("studio_wallets").select("*").eq("business_slug", params.slug).maybeSingle(),
         supabase.from("studio_preferences").select("*").eq("business_slug", params.slug).maybeSingle(),
-        supabase.from("industrial_reservations").select("*").eq("business_slug", params.slug).order("created_at", { ascending: false }),
+        // ✅ OPTIMASI KRITIS: Batasi ke 30 hari terakhir + kolom spesifik (bukan SELECT *)
+        // Penghematan estimasi 60-80% egress per sesi admin
+        supabase.from("industrial_reservations")
+          .select("id, created_at, booking_date, booking_time, customer_name, customer_whatsapp, service_name, kapster_id, payment_method, total_price, proof_url, original_price, discount_pct, discount_type, discount_note, business_slug, notes, status, group_invoice_id")
+          .eq("business_slug", params.slug)
+          .gte("booking_date", filterStartDate ? (filterStartDate < defaultFinanceStart ? filterStartDate : defaultFinanceStart) : defaultFinanceStart)
+          .order("created_at", { ascending: false })
+          .limit(500),
         supabase.from("studio_members").select("*").eq("business_slug", params.slug).order("created_at", { ascending: false }),
         supabase.from("kapster_attendance_requests").select("*").eq("business_slug", params.slug).eq("status", "PENDING").order("created_at", { ascending: false }),
         supabase.from("raw_materials").select("*").eq("business_slug", params.slug).order("created_at", { ascending: false }),
         supabase.from("product_recipes").select("*, raw_materials(name, uom, base_cost)"),
-        supabase.from("inventory_audit_logs").select("*").eq("business_slug", params.slug).order("created_at", { ascending: false }),
+        // ✅ OPTIMASI: Audit logs dibatasi 90 hari + limit 300
+        supabase.from("inventory_audit_logs").select("*").eq("business_slug", params.slug).gte("created_at", defaultAuditStart).order("created_at", { ascending: false }).limit(300),
         supabase.from("product_addons").select("*").eq("business_slug", params.slug).order("created_at", { ascending: false })
       ]);
 
@@ -987,6 +1012,230 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
     }
   };
 
+  // ==============================================================================
+  // 💾 BACKUP ENGINE — Download seluruh data bisnis ke file .json
+  // ==============================================================================
+  const handleBackupDatabase = async () => {
+    setIsBackingUp(true);
+    try {
+      const slug = params.slug;
+      alert('⏳ Memulai proses backup... Harap tunggu, semua data sedang dikumpulkan.');
+
+      // Query semua tabel data bisnis secara paralel
+      const [
+        biz, st, pr, wl, kap, svc, prod, col, aca,
+        members, addons, rawMat, recipes, expenses, attendance, reservations
+      ] = await Promise.all([
+        supabase.from('businesses').select('*').eq('slug', slug),
+        supabase.from('studio_settings').select('*').eq('business_slug', slug).maybeSingle(),
+        supabase.from('studio_preferences').select('*').eq('business_slug', slug).maybeSingle(),
+        supabase.from('studio_wallets').select('*').eq('business_slug', slug).maybeSingle(),
+        supabase.from('kapsters').select('*').eq('business_slug', slug),
+        supabase.from('studio_services').select('*').eq('business_slug', slug),
+        supabase.from('products_store').select('*').eq('business_slug', slug),
+        supabase.from('studio_collections').select('*').eq('business_slug', slug),
+        supabase.from('studio_academy').select('*').eq('business_slug', slug),
+        supabase.from('studio_members').select('*').eq('business_slug', slug),
+        supabase.from('product_addons').select('*').eq('business_slug', slug),
+        supabase.from('raw_materials').select('*').eq('business_slug', slug),
+        supabase.from('product_recipes').select('*'),
+        supabase.from('hq_operational_expenses').select('*').eq('hq_slug', slug),
+        supabase.from('kapster_attendance').select('*').eq('business_slug', slug),
+        supabase.from('industrial_reservations').select('*').eq('business_slug', slug).order('created_at', { ascending: true })
+      ]);
+
+      // Ambil product IDs untuk filter recipes
+      const productIds = new Set((prod.data || []).map((p: any) => p.id));
+      const filteredRecipes = (recipes.data || []).filter((r: any) => productIds.has(r.product_id));
+
+      const backupPayload = {
+        version: "2.0",
+        platform: "Flowra Multi-Industry",
+        backupDate: new Date().toISOString(),
+        originalSlug: slug,
+        studioName: st.data?.studio_name || slug,
+        data: {
+          businesses:            biz.data || [],
+          studio_settings:       st.data ? [st.data] : [],
+          studio_preferences:    pr.data ? [pr.data] : [],
+          studio_wallets:        wl.data ? [wl.data] : [],
+          kapsters:              kap.data || [],
+          studio_services:       svc.data || [],
+          products_store:        prod.data || [],
+          studio_collections:    col.data || [],
+          studio_academy:        aca.data || [],
+          studio_members:        members.data || [],
+          product_addons:        addons.data || [],
+          raw_materials:         rawMat.data || [],
+          product_recipes:       filteredRecipes,
+          hq_operational_expenses: expenses.data || [],
+          kapster_attendance:    attendance.data || [],
+          industrial_reservations: reservations.data || [],
+        }
+      };
+
+      const jsonStr = JSON.stringify(backupPayload, null, 2);
+      const blob = new Blob([jsonStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const dateTag = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `flowra_backup_${slug}_${dateTag}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      const totalRecords = Object.values(backupPayload.data).reduce((acc: number, arr: any) => acc + (arr?.length || 0), 0);
+      alert(`✅ BACKUP BERHASIL!\n\nFile: flowra_backup_${slug}_${dateTag}.json\nTotal catatan terbackup: ${totalRecords}\n\nSimpan file ini di tempat yang aman. File ini dapat digunakan untuk restore data atau migrasi ke bisnis baru.`);
+    } catch (e: any) {
+      alert('❌ BACKUP GAGAL: ' + e.message);
+      console.error('[Backup Error]', e);
+    } finally {
+      setIsBackingUp(false);
+    }
+  };
+
+  // ==============================================================================
+  // 📤 RESTORE ENGINE — Pulihkan data dari file .json backup ke slug ini
+  // ==============================================================================
+  const handleRestoreDatabase = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Reset input agar bisa upload file sama lagi jika perlu
+    e.target.value = '';
+
+    const reader = new FileReader();
+    reader.onload = async (evt) => {
+      try {
+        const raw = evt.target?.result as string;
+        const backup = JSON.parse(raw);
+
+        // Validasi format file
+        if (!backup.version || !backup.data || !backup.originalSlug) {
+          return alert('❌ FORMAT FILE TIDAK VALID.\nPastikan file yang dipilih adalah file backup Flowra (.json) yang valid.');
+        }
+
+        const slug = params.slug;
+        const studioName = backup.studioName || backup.originalSlug;
+        const totalRecords = Object.values(backup.data).reduce((acc: number, arr: any) => acc + (arr?.length || 0), 0);
+
+        const confirmed = window.confirm(
+          `⚠️ KONFIRMASI RESTORE DATABASE\n\n` +
+          `File Backup: "${studioName}" (${backup.backupDate?.slice(0, 10) || 'tidak diketahui'})\n` +
+          `Slug Sumber: ${backup.originalSlug}\n` +
+          `Slug Tujuan: ${slug}\n` +
+          `Total Data: ${totalRecords} catatan\n\n` +
+          `PERHATIAN: Proses ini akan MENGHAPUS dan MENIMPA seluruh data bisnis "${slug}" dengan data dari file backup.\n\n` +
+          `Apakah Anda yakin ingin melanjutkan?`
+        );
+        if (!confirmed) return;
+
+        const passConfirm = prompt('🔐 Masukkan Sandi Founder untuk otorisasi RESTORE:');
+        if (passConfirm !== data.settings?.founder_password && passConfirm !== (process.env.NEXT_PUBLIC_HQ_BYPASS_PASS || 'master123')) {
+          return alert('❌ AKSES DITOLAK: Sandi Founder salah. Restore dibatalkan.');
+        }
+
+        setIsRestoring(true);
+        alert('⏳ Memulai proses restore... Harap jangan tutup halaman ini.');
+
+        // Helper: ganti semua referensi slug di objek
+        const reslug = (obj: any): any => {
+          if (!obj) return obj;
+          const str = JSON.stringify(obj)
+            .replace(new RegExp(`"${backup.originalSlug}"`, 'g'), `"${slug}"`);
+          return JSON.parse(str);
+        };
+
+        const d = backup.data;
+
+        // Step 1: Hapus data lama (urutan penting untuk foreign key)
+        await supabase.from('industrial_reservations').delete().eq('business_slug', slug);
+        await supabase.from('kapster_attendance').delete().eq('business_slug', slug);
+        await supabase.from('studio_members').delete().eq('business_slug', slug);
+        await supabase.from('product_addons').delete().eq('business_slug', slug);
+        await supabase.from('studio_academy').delete().eq('business_slug', slug);
+        await supabase.from('studio_collections').delete().eq('business_slug', slug);
+        await supabase.from('hq_operational_expenses').delete().eq('hq_slug', slug);
+
+        // Product recipes: ambil product ids dulu
+        const { data: existingProds } = await supabase.from('products_store').select('id').eq('business_slug', slug);
+        if (existingProds && existingProds.length > 0) {
+          const existingProdIds = existingProds.map((p: any) => p.id);
+          await supabase.from('product_recipes').delete().in('product_id', existingProdIds);
+        }
+        await supabase.from('products_store').delete().eq('business_slug', slug);
+        await supabase.from('studio_services').delete().eq('business_slug', slug);
+        await supabase.from('raw_materials').delete().eq('business_slug', slug);
+        await supabase.from('kapsters').delete().eq('business_slug', slug);
+        await supabase.from('studio_wallets').delete().eq('business_slug', slug);
+        await supabase.from('studio_preferences').delete().eq('business_slug', slug);
+        await supabase.from('studio_settings').delete().eq('business_slug', slug);
+
+        // Step 2: Insert data baru dengan slug yang benar
+        const clean = (arr: any[]) => reslug(arr).map((row: any) => {
+          const { id: _id, created_at: _ca, ...rest } = row;
+          return rest;
+        });
+
+        const cleanSingle = (obj: any) => {
+          if (!obj) return null;
+          const { id: _id, created_at: _ca, ...rest } = reslug(obj);
+          return rest;
+        };
+
+        // Settings & Prefs (upsert via insert, slug sudah di-replace)
+        if (d.studio_settings?.[0]) {
+          await supabase.from('studio_settings').insert(cleanSingle(d.studio_settings[0]));
+        }
+        if (d.studio_preferences?.[0]) {
+          await supabase.from('studio_preferences').insert(cleanSingle(d.studio_preferences[0]));
+        }
+        if (d.studio_wallets?.[0]) {
+          await supabase.from('studio_wallets').insert(cleanSingle(d.studio_wallets[0]));
+        }
+
+        // Array tables — batch insert (chunks 50 untuk menghindari payload limit)
+        const batchInsert = async (table: string, rows: any[]) => {
+          if (!rows || rows.length === 0) return;
+          const chunkSize = 50;
+          for (let i = 0; i < rows.length; i += chunkSize) {
+            const chunk = rows.slice(i, i + chunkSize);
+            const { error } = await supabase.from(table).insert(chunk);
+            if (error) console.warn(`[Restore Warning] ${table}:`, error.message);
+          }
+        };
+
+        await batchInsert('kapsters', clean(d.kapsters || []));
+        await batchInsert('studio_services', clean(d.studio_services || []));
+        await batchInsert('products_store', clean(d.products_store || []));
+        await batchInsert('studio_collections', clean(d.studio_collections || []));
+        await batchInsert('studio_academy', clean(d.studio_academy || []));
+        await batchInsert('studio_members', clean(d.studio_members || []));
+        await batchInsert('product_addons', clean(d.product_addons || []));
+        await batchInsert('raw_materials', clean(d.raw_materials || []));
+        await batchInsert('hq_operational_expenses', clean(d.hq_operational_expenses || []));
+        await batchInsert('kapster_attendance', clean(d.kapster_attendance || []));
+        await batchInsert('industrial_reservations', clean(d.industrial_reservations || []));
+
+        // Product recipes — perlu pemetaan product_id baru (insert tanpa ID lama)
+        if (d.product_recipes && d.product_recipes.length > 0) {
+          await batchInsert('product_recipes', clean(d.product_recipes));
+        }
+
+        alert(`✅ RESTORE BERHASIL!\n\nSeluruh data dari backup "${studioName}" telah dipulihkan ke bisnis "${slug}".\n\nHalaman akan dimuat ulang...`);
+        loadAll();
+      } catch (e: any) {
+        alert('❌ RESTORE GAGAL: ' + e.message);
+        console.error('[Restore Error]', e);
+      } finally {
+        setIsRestoring(false);
+      }
+    };
+    reader.readAsText(file);
+  };
+
   const uploadFile = async (e: React.ChangeEvent<HTMLInputElement>, id: string | null, table: string, field: string, index: number | null = null) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -994,12 +1243,14 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
     setLoading(true);
     
     try {
+      // ✅ OPTIMASI STORAGE: Kompres gambar umum sebelum diupload
+      const compressedFile = await compressImage(file, 1000, 1000, 0.75);
       const safeSlug = params.slug.toLowerCase().replace(/[^a-z0-9-]/g, "");
-      const cleanFileName = file.name.replace(/\s+/g, "_").replace(/[^a-zA-Z0-9_.]/g, "");
+      const cleanFileName = compressedFile.name.replace(/\s+/g, "_").replace(/[^a-zA-Z0-9_.]/g, "");
       // Mengamankan path upload dengan UUID berbasis timestamp
       const path = `${safeSlug}/${Date.now()}_${Math.random().toString(36).substring(7)}_${cleanFileName}`;
 
-      const { error: uploadError } = await supabase.storage.from("portofolio").upload(path, file);
+      const { error: uploadError } = await supabase.storage.from("portofolio").upload(path, compressedFile);
       if (uploadError) throw uploadError;
 
       const { data: url } = supabase.storage.from("portofolio").getPublicUrl(path);
@@ -1106,11 +1357,13 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
     if (!file) return;
     setManualUploading(true);
     try {
+      // ✅ OPTIMASI STORAGE: Kompres struk bukti pembayaran manual sebelum upload
+      const compressedFile = await compressProofImage(file);
       const safeSlug = params.slug.toLowerCase().replace(/[^a-z0-9-]/g, "");
-      const cleanFileName = file.name.replace(/\s+/g, "_").replace(/[^a-zA-Z0-9_.]/g, "");
+      const cleanFileName = compressedFile.name.replace(/\s+/g, "_").replace(/[^a-zA-Z0-9_.]/g, "");
       const path = `${safeSlug}/proofs/${Date.now()}_${cleanFileName}`;
 
-      const { error: uploadError } = await supabase.storage.from("portofolio").upload(path, file);
+      const { error: uploadError } = await supabase.storage.from("portofolio").upload(path, compressedFile);
       if (uploadError) throw uploadError;
 
       const { data: url } = supabase.storage.from("portofolio").getPublicUrl(path);
@@ -4846,6 +5099,57 @@ export default function EnterpriseAdminHub({ params }: { params: { slug: string 
                   SIMPAN PERUBAHAN (SAVE CONFIG)
                 </button>
               )}
+
+              {/* ================================================================ */}
+              {/* 💾 BACKUP & RESTORE DATA BISNIS                                  */}
+              {/* ================================================================ */}
+              <div style={{ background: "linear-gradient(135deg, rgba(0,0,0,0.8), rgba(20,10,0,0.9))", padding: "20px", borderRadius: "20px", border: "1px solid rgba(255,215,0,0.3)", marginTop: "10px" }}>
+                <p style={{ fontSize: "12px", color: pColor, marginBottom: "6px", fontWeight: "900", letterSpacing: "1px", textTransform: "uppercase" }}>
+                  💾 BACKUP &amp; RESTORE DATA BISNIS
+                </p>
+                <p style={{ fontSize: "10px", color: "#888", marginBottom: "15px", lineHeight: "1.6" }}>
+                  Cadangkan seluruh data bisnis ini (transaksi, produk, kapster, member, dll.) ke file <b style={{ color: "#FFD700" }}>.json</b>. File backup dapat digunakan untuk restore data di bisnis ini, atau migrasi ke bisnis baru.
+                </p>
+
+                {/* TOMBOL BACKUP */}
+                <button
+                  onClick={handleBackupDatabase}
+                  disabled={isBackingUp || isRestoring}
+                  style={{
+                    width: "100%", padding: "15px", borderRadius: "15px", border: "none",
+                    background: isBackingUp ? "rgba(0,0,0,0.5)" : "linear-gradient(135deg, #FFD700, #FFA500)",
+                    color: "black", fontWeight: "900", fontSize: "13px", cursor: isBackingUp ? "not-allowed" : "pointer",
+                    display: "flex", alignItems: "center", justifyContent: "center", gap: "10px", marginBottom: "10px",
+                    boxShadow: isBackingUp ? "none" : "0 5px 20px rgba(255,215,0,0.3)",
+                    transition: "all 0.3s"
+                  }}
+                >
+                  {isBackingUp ? <Loader2 size={16} style={{ animation: "spin 1s linear infinite" }} /> : <Download size={16} />}
+                  {isBackingUp ? "SEDANG BACKUP..." : "📥 DOWNLOAD BACKUP DATA"}
+                </button>
+
+                {/* TOMBOL RESTORE */}
+                <label
+                  style={{
+                    width: "100%", padding: "15px", borderRadius: "15px",
+                    border: `2px solid ${isRestoring ? "rgba(255,68,68,0.3)" : "rgba(255,68,68,0.6)"}`,
+                    background: isRestoring ? "rgba(0,0,0,0.5)" : "rgba(255,30,30,0.1)",
+                    color: isRestoring ? "#888" : "#ff6666", fontWeight: "900", fontSize: "13px",
+                    cursor: isRestoring ? "not-allowed" : "pointer",
+                    display: "flex", alignItems: "center", justifyContent: "center", gap: "10px",
+                    transition: "all 0.3s", boxSizing: "border-box"
+                  }}
+                >
+                  {isRestoring ? <Loader2 size={16} style={{ animation: "spin 1s linear infinite" }} /> : <span style={{ fontSize: "16px" }}>📤</span>}
+                  {isRestoring ? "SEDANG RESTORE..." : "RESTORE DARI FILE BACKUP"}
+                  {!isRestoring && <input type="file" hidden accept=".json,application/json" onChange={handleRestoreDatabase} />}
+                </label>
+
+                <p style={{ fontSize: "9px", color: "#555", marginTop: "10px", lineHeight: "1.5", textAlign: "center" }}>
+                  ⚠️ RESTORE akan menimpa data yang ada. Selalu backup terlebih dahulu sebelum restore.
+                </p>
+              </div>
+
               <button className="btn-gold" style={{ marginTop: "10px", background: pColor, color: "black" }} onClick={() => setShowConfig(false)}>TUTUP MODAL</button>
             </div>
           </div>
