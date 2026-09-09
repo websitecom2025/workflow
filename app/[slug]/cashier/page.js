@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '../../../lib/supabase';
+import { supabaseLoyalty } from '../../../lib/supabase-loyalty';
 import { Lock, Search, Trash2, Printer, CheckCircle, X, Loader2, Clock, Banknote, LogOut, ShieldCheck, CreditCard, Star, Wallet, QrCode, Box as BoxIcon, ArrowLeft, PlusCircle, Calendar, Gift, BellRing, UserPlus, Menu, Receipt, WifiOff, Wifi, Scissors } from 'lucide-react';
 import { useOfflineSync, cacheCashierData, readCachedData, enqueueOfflineTx } from '../../../hooks/useOfflineSync';
 import { getTerms, formatCurrency, isFeatureActive } from "../../../utils/terminology";
@@ -1313,9 +1314,21 @@ export default function UltimateEnterpriseCashier({ params }) {
           await supabase.from('industrial_reservations').insert(payloads);
 
           if (activeMember) {
-             earnedStars = Math.floor((totalBelanja - tipAmt) / STAR_THRESHOLD);
-             if (form.paymentMethod === 'MEMBER_BALANCE') { newBalance -= totalBelanja; }
-             await supabase.from('studio_members').update({ balance: newBalance, stars: (activeMember.stars || 0) + earnedStars }).eq('id', activeMember.id);
+earnedStars = Math.floor((totalBelanja - tipAmt) / STAR_THRESHOLD);
+              if (form.paymentMethod === 'MEMBER_BALANCE') { newBalance -= totalBelanja; }
+              // ✅ FIX MIGRASI: Update points ke DB loyalty, bukan DB transaksi utama
+              // Alasan: Points harus tetap tersimpan walau history transaksi dihapus
+              if (activeMember) {
+                 await supabaseLoyalty.updateMemberLoyalty(
+                    params.slug,
+                    activeMember.phone || activeMember.wa || '',
+                    { stars: (activeMember.stars || 0) + earnedStars }
+                 );
+              }
+              // Balance tetap diupdate ke DB transaksi utama (untuk fitur balance kasir)
+              if (activeMember && form.paymentMethod === 'MEMBER_BALANCE') {
+                 await supabase.from('studio_members').update({ balance: newBalance }).eq('id', activeMember.id);
+              }
           }
 
           setReceiptData({
