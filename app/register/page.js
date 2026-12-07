@@ -72,7 +72,14 @@ export default function Register() {
     try {
       // Step 1: Daftarkan bisnis baru
       const { error: err1 } = await supabase.from('businesses').insert([{ name: form.name, slug: cleanSlug, whatsapp: form.whatsapp }]);
-      if (err1) throw new Error("ID Website '" + cleanSlug + "' sudah digunakan! Pilih ID lain.");
+      if (err1) {
+        // Cek apakah error adalah unique constraint violation (23505)
+        if (err1.code === '23505') {
+          throw new Error("ID Website '" + cleanSlug + "' sudah digunakan! Pilih ID lain.");
+        } else {
+          throw new Error("Gagal mendaftar bisnis: " + (err1.message || err1));
+        }
+      }
 
       if (!backupData) {
         // === MODE NORMAL: Tanpa backup ===

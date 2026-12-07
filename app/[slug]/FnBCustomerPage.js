@@ -1,6 +1,7 @@
 "use client";
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { supabase } from '../../lib/supabase';
+import { computeCartPromos, isPromoActiveNow } from '../../lib/promo-engine.mjs';
 import { compressProofImage } from '../../utils/imageUtils';
 import Image from 'next/image';
 import { ShoppingCart, X, Loader2, PlayCircle, MapPin, Heart, CheckCircle, MessageCircle, Search, Star, Clock, Trash2, Plus, Minus, Tag, ShoppingBag } from 'lucide-react';
@@ -37,87 +38,6 @@ const parseCustomerOrderDetail = (serviceName) => {
   if (parts.length > 1) detail.addons = parts.slice(1);
   return detail;
 };
-
-// ============================================================
-// CART PROMO ENGINE (di level seluruh cart)
-// ============================================================
-function computeCartPromos(cart, activePromoRules) {
-  let globalDiscount = 0;
-  let itemDiscounts = {}; // cartItemId => discountAmount
-  const promoLogs = [];
-
-  for (const rule of (activePromoRules || [])) {
-    const rd = rule.rule_data || {};
-
-    if (rule.discount_type === 'PERCENTAGE') {
-      // Apply % discount ke setiap item yang cocok
-      for (const item of cart) {
-        if ((rd.product_ids || []).includes(item.productId)) {
-          const disc = Math.round((item.price * (rd.discount_pct || 0)) / 100) * (item.qty || 1);
-          itemDiscounts[item.cartId] = (itemDiscounts[item.cartId] || 0) + disc;
-          promoLogs.push({ rule: rule.name, type: 'PERCENTAGE', itemName: item.name, discount: disc });
-        }
-      }
-    }
-
-    if (rule.discount_type === 'BUY_X_GET_Y') {
-      const buyIds = rd.buy_product_ids || [];
-      const getIds = rd.get_product_ids || [];
-      const buyQty = rd.buy_qty || 2;
-      const getQty = rd.get_qty || 1;
-      const getDiscPct = rd.get_discount_pct != null ? rd.get_discount_pct : 100;
-
-      // Hitung total qty item "buy"
-      const buyItems = cart.filter(c => buyIds.includes(c.productId));
-      const totalBuyQty = buyItems.reduce((s, c) => s + (c.qty || 1), 0);
-      const sets = Math.floor(totalBuyQty / buyQty);
-
-      if (sets > 0) {
-        // Discount item "get"
-        const getItems = cart.filter(c => getIds.includes(c.productId));
-        let remainingSets = sets * getQty;
-        for (const item of getItems) {
-          if (remainingSets <= 0) break;
-          const eligibleQty = Math.min(item.qty || 1, remainingSets);
-          const disc = Math.round(item.price * eligibleQty * (getDiscPct / 100));
-          itemDiscounts[item.cartId] = (itemDiscounts[item.cartId] || 0) + disc;
-          promoLogs.push({ rule: rule.name, type: 'BUY_X_GET_Y', itemName: item.name, discount: disc });
-          remainingSets -= eligibleQty;
-        }
-      }
-    }
-
-    if (rule.discount_type === 'VOLUME_THRESHOLD') {
-      const minAmount = rd.min_amount || 0;
-      const discountAmt = rd.discount_amount || 0;
-      const discountPct = rd.discount_pct || 0;
-      const subTotal = cart.reduce((s, c) => s + (c.price * (c.qty || 1)), 0);
-      if (subTotal >= minAmount) {
-        const disc = discountAmt > 0 ? discountAmt : Math.round(subTotal * (discountPct / 100));
-        globalDiscount += disc;
-        promoLogs.push({ rule: rule.name, type: 'VOLUME_THRESHOLD', discount: disc });
-      }
-    }
-
-    if (rule.discount_type === 'CROSS_SELL') {
-      const triggerIds = rd.trigger_product_ids || [];
-      const targetIds = rd.target_product_ids || [];
-      const targetDiscPct = rd.target_discount_pct || 0;
-      const hasTrigger = cart.some(c => triggerIds.includes(c.productId));
-      if (hasTrigger) {
-        for (const item of cart) {
-          if (targetIds.includes(item.productId)) {
-            const disc = Math.round(item.price * (item.qty || 1) * (targetDiscPct / 100));
-            itemDiscounts[item.cartId] = (itemDiscounts[item.cartId] || 0) + disc;
-            promoLogs.push({ rule: rule.name, type: 'CROSS_SELL', itemName: item.name, discount: disc });
-          }
-        }
-      }
-    }
-  }
-
-  return { itemDiscounts, globalDiscount, promoLogs };
-}
 
 // ============================================================
 // MAIN COMPONENT
@@ -317,31 +237,17 @@ export default function FnBCustomerPage({
       .then(({ data: rules }) => setFnbDiscounts(rules || []));
   }, [params.slug, data.settings?.business_type]);
 
-  // ─── Active promo rules (time-filtered) ──────────────────────
+  // ─── Active promo rules (satu sumber aturan jadwal) ──────────
   const activePromoRules = useMemo(() => {
     if (data.settings?.business_type !== 'fnb') return [];
     const now = new Date();
-    const currentDay = now.getDay();
-    const currentTimeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    const todayDateStr = getTodayDateString();
-    return (Array.isArray(fnbDiscounts) ? fnbDiscounts : []).filter(rule => {
-      if (!rule?.is_active) return false;
-      const schedule = rule.schedule || {};
-      if (schedule.type === 'DATE_RANGE') {
-        if (schedule.start_date && todayDateStr < schedule.start_date) return false;
-        if (schedule.end_date && todayDateStr > schedule.end_date) return false;
-      }
-      if (schedule.start_time && schedule.end_time) {
-        if (currentTimeStr < schedule.start_time || currentTimeStr > schedule.end_time) return false;
-      }
-      if (schedule.days && Array.isArray(schedule.days) && !schedule.days.includes(currentDay)) return false;
-      return true;
-    });
+    return (Array.isArray(fnbDiscounts) ? fnbDiscounts : [])
+      .filter(rule => rule?.is_active && isPromoActiveNow(rule, now));
   }, [fnbDiscounts, data.settings?.business_type]);
 
   // ─── Cart Promo Result ────────────────────────────────────────
   const cartPromoResult = useMemo(() => {
-    return computeCartPromos(cart, activePromoRules);
+    return computeCartPromos(cart, activePromoRules, new Date());
   }, [cart, activePromoRules]);
 
   // ─── Cart Totals ──────────────────────────────────────────────

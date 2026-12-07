@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { supabase } from '../../../lib/supabase';
+import { notifyNewOrder, unlockAudio } from '../../../lib/cashier-notify.mjs';
 import { supabaseLoyalty } from '../../../lib/supabase-loyalty';
 import { Lock, Search, Trash2, Printer, CheckCircle, X, Loader2, Clock, Banknote, LogOut, ShieldCheck, CreditCard, Star, Wallet, QrCode, Box as BoxIcon, ArrowLeft, PlusCircle, Calendar, Gift, BellRing, UserPlus, Menu, Receipt, WifiOff, Wifi, Scissors, ChefHat, Coffee, UtensilsCrossed } from 'lucide-react';
 import { useOfflineSync, cacheCashierData, readCachedData, enqueueOfflineTx } from '../../../hooks/useOfflineSync';
@@ -370,6 +371,38 @@ export default function FnBEnterprisePOS({ params }) {
             .in('id', ids);
 
          if (error) throw new Error(error.message);
+
+         // --- Stars earned on completion (idempotent via stars_earned column) ---
+         try {
+            const { data: updatedOrders } = await supabase
+               .from('industrial_reservations')
+               .select('id, member_id, total_price, stars_earned')
+               .in('id', ids);
+            if (updatedOrders) {
+               for (const order of updatedOrders) {
+                  if (order.member_id && !order.stars_earned) {
+                     const earned = Math.floor((Number(order.total_price) || 0) / 10000);
+                     if (earned > 0) {
+                        await supabase.rpc('member_stars_apply', {
+                           p_slug: params.slug,
+                           p_member_id: order.member_id,
+                           p_delta: earned,
+                           p_kind: 'ORDER_EARN',
+                           p_ref: `order:${order.id}`,
+                        }).catch(() => {}); // gagal poin tidak membatalkan penyelesaian
+                        await supabase
+                           .from('industrial_reservations')
+                           .update({ stars_earned: earned })
+                           .eq('id', order.id)
+                           .catch(() => {});
+                     }
+                  }
+               }
+            }
+         } catch (e) {
+            // log diam-diam; kegagalan poin tidak gagalkan transaksi
+         }
+         // --- End stars earned ---
 
          alert('✅ Pesanan ditandai selesai!');
 
@@ -818,6 +851,7 @@ export default function FnBEnterprisePOS({ params }) {
 
    useEffect(() => {
       loadAll();
+      unlockAudio(); // unlock audio pada gestur pertama (pointerdown/keydown)
 
       // ✅ PWA SLUG STORAGE: Simpan slug ke localStorage
       try {
@@ -843,22 +877,7 @@ export default function FnBEnterprisePOS({ params }) {
                if (!payload.new || payload.new.business_slug !== params.slug) return;
                const newOrder = payload.new;
                if (!(newOrder.customer_name || '').includes('[POS]')) {
-                  const safeName = (newOrder.customer_name || 'Customer').replace('[MANUAL WA]', '');
-                  const safeService = newOrder.service_name || 'Item Baru';
-                  setLiveNotification(`🚨 Order Masuk: ${safeName} - ${safeService}`);
-
-                  try {
-                     if (notificationSoundRef.current) {
-                        notificationSoundRef.current.currentTime = 0;
-                        notificationSoundRef.current.play().catch(e => console.log('Audio autoplay blocked', e));
-                     } else {
-                        const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3');
-                        audio.play().catch(e => console.log('Audio autoplay blocked', e));
-                     }
-                  } catch (e) {
-                     console.warn('Audio play failed', e);
-                  }
-
+                  notifyNewOrder(newOrder);
                   setTimeout(() => setLiveNotification(null), 10000);
                   fetchTransactions(historyDateRef.current || getLocalDateStr());
                }
@@ -5010,8 +5029,18 @@ if (activeMember) {
                               <span style={{ flex: 1, color: '#00ff88', fontWeight: 'bold' }}>{(group.booking_time || '').substring(0, 5)}</span>
                               <span style={{ flex: 2, fontSize: '12px' }}>
                                  <b style={{ color: 'white' }}>{(group.customer_name || 'Customer').replace('[POS]', '').replace('[MANUAL WA]', '').replace('[MBR]', '').trim()}</b> {sourceLabel}
+                                 {group.member_id && (
+                                    <span style={{ marginLeft: '8px', padding: '2px 6px', background: '#C8A24B', color: 'black', borderRadius: '4px', fontSize: '10px', fontWeight: 'bold' }}>
+                                       {group.member_id}
+                                    </span>
+                                 )}
                                  <br />
                                  <small style={{ color: '#555' }}>{group.payment_method || '-'}</small>
+                                 {group.discount_total && group.discount_total > 0 && (
+                                    <small style={{ color: '#00ff88', marginLeft: '8px', fontWeight: 'bold' }}>
+                                       Diskon: Rp {group.discount_total.toLocaleString()}
+                                    </small>
+                                 )}
                               </span>
                               <span style={{ flex: 2, fontSize: '11px', color: '#888', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                  {group.items.map(it => it.service_name).join(', ')}

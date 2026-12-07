@@ -599,9 +599,7 @@ BEGIN
 END
 $$;
 
--- Indexes for performance
-CREATE INDEX IF NOT EXISTS idx_inventory_audit_logs_slug_date ON public.inventory_audit_logs(business_slug, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_inventory_audit_logs_item ON public.inventory_audit_logs(item_id, created_at DESC);
+-- Indexes for performance (inventory_audit_logs indexes dipindah ke setelah tabel dibuat)
 CREATE INDEX IF NOT EXISTS idx_reservations_group_invoice_id ON public.industrial_reservations (group_invoice_id) WHERE group_invoice_id IS NOT NULL;
 
 -- ============================================================
@@ -664,6 +662,10 @@ BEGIN
   END IF;
 END
 $$;
+
+-- Indexes for inventory_audit_logs (dipindah dari PART 4 agar tabel sudah dibuat)
+CREATE INDEX IF NOT EXISTS idx_inventory_audit_logs_slug_date ON public.inventory_audit_logs(business_slug, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_inventory_audit_logs_item ON public.inventory_audit_logs(item_id, created_at DESC);
 
 -- [3] FnB Product Ratings
 CREATE TABLE IF NOT EXISTS public.fnb_product_ratings (

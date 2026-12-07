@@ -26,6 +26,11 @@ body {
   }
 }
 
+@layer base {
+  html { overflow-x: clip; }
+  body { overflow-x: clip; }
+}
+
 @media print {
   .no-print {
     display: none !important;
